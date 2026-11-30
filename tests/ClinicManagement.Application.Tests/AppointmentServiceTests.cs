@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Application.Services;
 using ClinicManagement.Application.Common.Exceptions;
@@ -730,7 +731,7 @@ public class AppointmentServiceTests
             patientRepository,
             clinicRepository ?? new FakeClinicRepository(),
             providerRepository ?? new FakeProviderRepository(),
-            currentUser ?? new TestCurrentUser { Patient = DefaultPatient },
+            new AppointmentAccessPolicy(currentUser ?? new TestCurrentUser { Patient = DefaultPatient }),
             new ClinicManagementSettings { DefaultAppointmentDurationMinutes = 20 },
             new FixedTimeProvider(now ?? CurrentTime));
 

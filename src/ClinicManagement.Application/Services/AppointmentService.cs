@@ -1,4 +1,5 @@
 using System.Globalization;
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
@@ -16,13 +17,13 @@ public class AppointmentService(
     IPatientRepository patientRepository,
     IClinicRepository clinicRepository,
     IProviderRepository providerRepository,
-    ICurrentUser currentUser,
+    IAppointmentAccessPolicy accessPolicy,
     ClinicManagementSettings clinicSettings,
     TimeProvider timeProvider) : IAppointmentService
 {
     public async Task<Guid> AddAppointmentAsync(AppointmentRequest request)
     {
-        var patient = await currentUser.RequirePatientAsync();
+        var patient = await accessPolicy.RequireBookingPatientAsync();
         request = request with { PatientId = patient.Id };
         var currentTime = timeProvider.GetUtcNow();
         ValidateRequest(request, currentTime);
@@ -72,7 +73,7 @@ public class AppointmentService(
     public async Task<PagedResponse<AppointmentListResponse>> SearchAppointmentsAsync(
         AppointmentSearchQuery query)
     {
-        var scoped = await ScopeSearchAsync(query);
+        var scoped = await accessPolicy.ScopeSearchAsync(query);
         var offset = scoped.GetOffset();
         var (items, totalCount) = await appointmentRepository.SearchAppointmentsAsync(scoped, offset);
         return new PagedResponse<AppointmentListResponse>(items, totalCount, scoped.Page, scoped.PageSize);
@@ -208,9 +209,7 @@ public class AppointmentService(
     public async Task CancelAppointmentAsync(Guid appointmentId)
     {
         var appointment = await GetRequiredAppointmentAsync(appointmentId);
-        currentUser.RequireAuthenticated();
-        if (!await IsParticipantAsync(appointment))
-            throw new ForbiddenException("Only the appointment's patient or provider can cancel it.");
+        await accessPolicy.EnsureCanCancelAsync(appointment);
         await ApplyStatusChangeAsync(appointment, (item, now) => item.Cancel(now));
     }
 
@@ -220,7 +219,7 @@ public class AppointmentService(
     private async Task ChangeProviderStatusAsync(Guid appointmentId, Action<Appointment, DateTimeOffset> transition)
     {
         var appointment = await GetRequiredAppointmentAsync(appointmentId);
-        await currentUser.RequireVerifiedProviderAsync(appointment.ProviderId);
+        await accessPolicy.EnsureCanRespondAsync(appointment);
         await ApplyStatusChangeAsync(appointment, transition);
     }
 
@@ -252,63 +251,11 @@ public class AppointmentService(
             ?? throw new ResourceNotFoundException("Appointment", appointmentId);
     }
 
-    private async Task<AppointmentSearchQuery> ScopeSearchAsync(AppointmentSearchQuery query)
-    {
-        currentUser.RequireAuthenticated();
-        if (currentUser.IsAdministrator())
-            return query;
-        if (query.ClinicId is { } clinicId && await currentUser.IsClinicAdminOfAsync(clinicId))
-            return query;
-        if (await currentUser.GetPatientAsync() is { } patient)
-            return query with { PatientId = ScopeTo(query.PatientId, patient.Id) };
-        if (await currentUser.GetProviderAsync() is { } provider)
-            return query with
-            {
-                ProviderId = ScopeTo(query.ProviderId, provider.Id),
-                ProviderIds = ScopeToAll(query.ProviderIds, provider.Id)
-            };
-
-        throw new ForbiddenException("Appointment search requires a patient, a provider, or a clinic administrator.");
-    }
-
-    private static Guid ScopeTo(Guid? requested, Guid owned)
-    {
-        if (requested is { } value && value != owned)
-            throw new ForbiddenException("Appointments of other patients or providers cannot be searched.");
-        return owned;
-    }
-
-    private static Guid[]? ScopeToAll(Guid[]? requested, Guid owned)
-    {
-        if (requested is not null && requested.Any(value => value != owned))
-            throw new ForbiddenException("Appointments of other patients or providers cannot be searched.");
-        return requested;
-    }
-
     private async Task<Appointment> GetViewableAppointmentAsync(Guid appointmentId)
     {
         var appointment = await GetRequiredAppointmentAsync(appointmentId);
-        await EnsureCanViewAsync(appointment);
+        await accessPolicy.EnsureCanViewAsync(appointment);
         return appointment;
-    }
-
-    private async Task EnsureCanViewAsync(Appointment appointment)
-    {
-        currentUser.RequireAuthenticated();
-        if (currentUser.IsAdministrator() || await IsParticipantAsync(appointment))
-            return;
-        if (await currentUser.IsClinicAdminOfAsync(appointment.Provider.ClinicId))
-            return;
-
-        throw new ForbiddenException($"Appointment '{appointment.Id}' is not visible to the signed-in user.");
-    }
-
-    private async Task<bool> IsParticipantAsync(Appointment appointment)
-    {
-        if (await currentUser.GetPatientAsync() is { } patient && patient.Id == appointment.PatientId)
-            return true;
-
-        return await currentUser.GetProviderAsync() is { } provider && provider.Id == appointment.ProviderId;
     }
 
     private void EnsureAppointmentWithinClinicHours(DateTimeOffset appointmentDateTime)

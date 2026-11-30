@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Services;
 using ClinicManagement.Application.Interfaces;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -10,6 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddScoped<IAppointmentAccessPolicy, AppointmentAccessPolicy>();
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IAllergyTypeService, AllergyTypeService>();
