@@ -11,7 +11,8 @@ using ClinicManagement.Domain.Exceptions;
 namespace ClinicManagement.Application.Services;
 
 public class ProviderAvailabilityService(
-    IAppointmentRepository appointmentRepository,
+    IAppointmentQueries appointmentQueries,
+    IAppointmentScheduleLookup scheduleLookup,
     IProviderRepository providerRepository,
     ClinicManagementSettings clinicSettings,
     TimeProvider timeProvider) : IProviderAvailabilityService
@@ -28,7 +29,7 @@ public class ProviderAvailabilityService(
             throw new ResourceNotFoundException("Provider", providerId);
 
         var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var busyStartTimes = await appointmentRepository.GetActiveStartTimesInRangeAsync(
+        var busyStartTimes = await scheduleLookup.GetActiveStartTimesInRangeAsync(
             providerId,
             dayStart,
             dayStart.AddDays(1));
@@ -52,7 +53,7 @@ public class ProviderAvailabilityService(
         var todayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
         var duration = TimeSpan.FromMinutes(clinicSettings.DefaultAppointmentDurationMinutes);
 
-        var busyStarts = await appointmentRepository.GetActiveStartTimesInRangeAsync(
+        var busyStarts = await scheduleLookup.GetActiveStartTimesInRangeAsync(
             providerId,
             todayStart - duration,
             todayStart.AddDays(NextAvailableSearchDays) + duration);
@@ -66,7 +67,7 @@ public class ProviderAvailabilityService(
             duration,
             busyStarts);
 
-        var todayAppointments = await appointmentRepository.GetProviderAppointmentsInRangeAsync(
+        var todayAppointments = await appointmentQueries.GetProviderAppointmentsInRangeAsync(
             providerId,
             todayStart,
             todayStart.AddDays(1),

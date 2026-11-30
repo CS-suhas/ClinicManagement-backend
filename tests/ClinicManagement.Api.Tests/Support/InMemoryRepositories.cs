@@ -316,7 +316,8 @@ internal sealed class InMemoryClinicRepository(InMemoryStore store) : IClinicRep
     }
 }
 
-internal sealed class InMemoryAppointmentRepository(InMemoryStore store) : IAppointmentRepository
+internal sealed class InMemoryAppointmentRepository(InMemoryStore store)
+    : IAppointmentReader, IAppointmentWriter, IAppointmentQueries, IAppointmentScheduleLookup
 {
     public Task<IReadOnlyList<DateTimeOffset>> GetActiveStartTimesInRangeAsync(
         Guid providerId,

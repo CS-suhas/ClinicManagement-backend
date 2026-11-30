@@ -11,7 +11,7 @@ namespace ClinicManagement.Application.Services;
 public class ClinicService(
     IClinicRepository clinicRepository,
     IProviderRepository providerRepository,
-    IAppointmentRepository appointmentRepository,
+    IAppointmentReader appointmentReader,
     IClinicAccessPolicy accessPolicy) : IClinicService
 {
     public async Task<ClinicResponse> GetClinicByIdAsync(Guid clinicId)
@@ -62,7 +62,7 @@ public class ClinicService(
 
         await clinicRepository.GetRequiredClinicAsync(clinicId);
 
-        var appointments = await appointmentRepository.GetAppointmentsByClinicIdAsync(clinicId);
+        var appointments = await appointmentReader.GetAppointmentsByClinicIdAsync(clinicId);
         return appointments.Select(appointment => appointment.ToResponse()).ToList();
     }
 

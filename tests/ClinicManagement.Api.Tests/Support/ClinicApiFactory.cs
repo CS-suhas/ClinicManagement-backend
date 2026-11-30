@@ -65,7 +65,10 @@ public sealed class ClinicApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPatientAllergyRepository>();
             services.RemoveAll<IProviderRepository>();
             services.RemoveAll<IClinicRepository>();
-            services.RemoveAll<IAppointmentRepository>();
+            services.RemoveAll<IAppointmentReader>();
+            services.RemoveAll<IAppointmentWriter>();
+            services.RemoveAll<IAppointmentQueries>();
+            services.RemoveAll<IAppointmentScheduleLookup>();
             services.RemoveAll<IClinicAdminRepository>();
             services.RemoveAll<IUserRepository>();
             services.RemoveAll<IUserRoleRepository>();
@@ -79,7 +82,11 @@ public sealed class ClinicApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IPatientAllergyRepository>(patients);
             services.AddSingleton<IProviderRepository>(new InMemoryProviderRepository(Store));
             services.AddSingleton<IClinicRepository>(new InMemoryClinicRepository(Store));
-            services.AddSingleton<IAppointmentRepository>(new InMemoryAppointmentRepository(Store));
+            var appointments = new InMemoryAppointmentRepository(Store);
+            services.AddSingleton<IAppointmentReader>(appointments);
+            services.AddSingleton<IAppointmentWriter>(appointments);
+            services.AddSingleton<IAppointmentQueries>(appointments);
+            services.AddSingleton<IAppointmentScheduleLookup>(appointments);
             services.AddSingleton<IClinicAdminRepository>(new InMemoryClinicAdminRepository(Store));
             services.AddSingleton<IUserRepository>(new InMemoryUserRepository(Store));
             services.AddSingleton<IUserRoleRepository>(new InMemoryUserRoleRepository(Store));

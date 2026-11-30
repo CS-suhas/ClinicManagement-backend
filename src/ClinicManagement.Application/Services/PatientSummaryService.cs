@@ -11,7 +11,7 @@ namespace ClinicManagement.Application.Services;
 public class PatientSummaryService(
     IPatientReader patientReader,
     IPatientAllergyRepository patientAllergyRepository,
-    IAppointmentRepository appointmentRepository,
+    IAppointmentReader appointmentReader,
     ICurrentUser currentUser,
     IPatientAccessPolicy accessPolicy,
     TimeProvider timeProvider) : IPatientSummaryService
@@ -23,7 +23,7 @@ public class PatientSummaryService(
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         currentUser.RequireAuthenticated();
 
-        var appointments = (await appointmentRepository.GetAppointmentsByPatientIdAsync(patientId)).ToList();
+        var appointments = (await appointmentReader.GetAppointmentsByPatientIdAsync(patientId)).ToList();
         var scope = await accessPolicy.ResolveSummaryScopeAsync(patientId, appointments);
 
         var patient = await patientReader.GetRequiredPatientAsync(patientId);

@@ -82,7 +82,8 @@ internal static class AppointmentTestDoubles
             int offset) => throw new NotSupportedException();
     }
 
-    internal sealed class FakeAppointmentRepository : IAppointmentRepository
+    internal sealed class FakeAppointmentRepository
+        : IAppointmentReader, IAppointmentWriter, IAppointmentQueries, IAppointmentScheduleLookup
     {
         public List<DateTimeOffset> ActiveStartTimes { get; } = [];
         public (DateTimeOffset Start, DateTimeOffset End)? ActiveStartTimeRange { get; private set; }

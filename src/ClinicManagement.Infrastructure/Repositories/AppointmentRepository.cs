@@ -7,7 +7,8 @@ using ClinicManagement.Application.Models;
 
 namespace ClinicManagement.Infrastructure.Repositories;
 
-public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAppointmentRepository
+public class AppointmentRepository(IDbConnectionFactory connectionFactory)
+    : IAppointmentReader, IAppointmentWriter, IAppointmentQueries, IAppointmentScheduleLookup
 {
     private const string SelectAppointmentWithParties = """
         SELECT a.Id, a.AppointmentDateTime, a.ReasonForVisit, a.Status,

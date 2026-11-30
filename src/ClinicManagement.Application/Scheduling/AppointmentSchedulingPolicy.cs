@@ -6,7 +6,7 @@ namespace ClinicManagement.Application.Scheduling;
 
 public sealed class AppointmentSchedulingPolicy(
     ClinicManagementSettings clinicSettings,
-    IAppointmentRepository appointmentRepository) : IAppointmentSchedulingPolicy
+    IAppointmentScheduleLookup scheduleLookup) : IAppointmentSchedulingPolicy
 {
     public void EnsureWithinClinicHours(DateTimeOffset appointmentDateTime)
     {
@@ -30,7 +30,7 @@ public sealed class AppointmentSchedulingPolicy(
         Guid? excludedAppointmentId)
     {
         var duration = TimeSpan.FromMinutes(clinicSettings.DefaultAppointmentDurationMinutes);
-        var hasOverlap = await appointmentRepository.HasProviderAppointmentOverlapAsync(
+        var hasOverlap = await scheduleLookup.HasProviderAppointmentOverlapAsync(
             providerId,
             requestedAppointmentDateTime - duration,
             requestedAppointmentDateTime + duration,

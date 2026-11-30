@@ -82,51 +82,20 @@ internal static class PatientTestDoubles
             throw new NotSupportedException();
     }
 
-    internal sealed class FakeAppointmentRepository : IAppointmentRepository
+    internal sealed class FakeAppointmentRepository : IAppointmentReader
     {
-        public Task<IReadOnlyList<DateTimeOffset>> GetActiveStartTimesInRangeAsync(
-            Guid providerId,
-            DateTimeOffset start,
-            DateTimeOffset end) => throw new NotSupportedException();
-
-        public Task<bool> TryUpdateStatusAsync(
-            Guid appointmentId,
-            ClinicManagement.Domain.Enums.AppointmentStatus expected,
-            ClinicManagement.Domain.Enums.AppointmentStatus next) => throw new NotSupportedException();
-        public Task<IReadOnlyList<ClinicManagement.Application.Models.AppointmentListResponse>>
-            GetProviderAppointmentsInRangeAsync(
-                Guid providerId,
-                DateTimeOffset start,
-                DateTimeOffset end,
-                bool includeInactive) => throw new NotSupportedException();
         public List<Appointment> Appointments { get; } = [];
 
         public Task<Appointment?> GetAppointmentByIdAsync(Guid appointmentId) =>
             Task.FromResult<Appointment?>(null);
         public Task<IEnumerable<Appointment>> GetAllAppointmentsAsync() =>
             Task.FromResult<IEnumerable<Appointment>>(Appointments);
-        public Task<Guid> AddAppointmentAsync(Appointment appointment, Guid patientId, Guid providerId) =>
-            Task.FromResult(appointment.Id);
-        public Task<Guid> UpdateAppointmentAsync(Appointment appointment, Guid patientId, Guid providerId) =>
-            Task.FromResult(appointment.Id);
-        public Task<Guid> DeleteAppointmentAsync(Guid appointmentId) => Task.FromResult(appointmentId);
         public Task<IEnumerable<Appointment>> GetAppointmentsByProviderIdAsync(Guid providerId) =>
             Task.FromResult<IEnumerable<Appointment>>(Appointments.Where(a => a.ProviderId == providerId));
         public Task<IEnumerable<Appointment>> GetAppointmentsByPatientIdAsync(Guid patientId) =>
             Task.FromResult<IEnumerable<Appointment>>(Appointments.Where(a => a.PatientId == patientId));
         public Task<IEnumerable<Appointment>> GetAppointmentsByClinicIdAsync(Guid clinicId) =>
             Task.FromResult<IEnumerable<Appointment>>(Appointments.Where(a => a.Provider.ClinicId == clinicId));
-        public Task<(IReadOnlyList<AppointmentListResponse> Items, int TotalCount)> SearchAppointmentsAsync(
-            AppointmentSearchQuery query,
-            int offset) => throw new NotSupportedException();
-        public Task<IReadOnlyList<AppointmentListResponse>> GetUpcomingAppointmentsAsync(
-            DateTimeOffset from,
-            int count) => throw new NotSupportedException();
-        public Task<bool> HasProviderAppointmentOverlapAsync(
-            Guid providerId,
-            DateTimeOffset appointmentStart,
-            DateTimeOffset appointmentEnd,
-            Guid? excludedAppointmentId) => throw new NotSupportedException();
     }
 
     internal sealed class FakeAllergyTypeRepository : IAllergyTypeRepository

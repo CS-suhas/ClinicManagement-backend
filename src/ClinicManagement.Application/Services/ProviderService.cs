@@ -14,7 +14,8 @@ namespace ClinicManagement.Application.Services;
 public class ProviderService(
     IProviderRepository providerRepository,
     IClinicRepository clinicRepository,
-    IAppointmentRepository appointmentRepository,
+    IAppointmentReader appointmentReader,
+    IAppointmentQueries appointmentQueries,
     ICurrentUser currentUser,
     IProviderAccessPolicy accessPolicy,
     TimeProvider? timeProvider = null) : IProviderService
@@ -100,7 +101,7 @@ public class ProviderService(
                 $"The calendar range cannot exceed {MaxCalendarRange.TotalDays:0} days.",
                 nameof(to));
 
-        var appointments = await appointmentRepository.GetProviderAppointmentsInRangeAsync(
+        var appointments = await appointmentQueries.GetProviderAppointmentsInRangeAsync(
             providerId,
             from,
             to,
@@ -144,7 +145,7 @@ public class ProviderService(
             ?? throw new ResourceNotFoundException("Provider", providerId);
         await accessPolicy.EnsureCanViewAppointmentsAsync(provider);
 
-        var appointments = await appointmentRepository.GetAppointmentsByProviderIdAsync(providerId);
+        var appointments = await appointmentReader.GetAppointmentsByProviderIdAsync(providerId);
         return appointments.Select(appointment => appointment.ToResponse()).ToList();
     }
 

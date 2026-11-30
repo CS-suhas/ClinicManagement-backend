@@ -384,6 +384,8 @@ public class AppointmentServiceTests
         TestCurrentUser? currentUser = null) =>
         new(
             appointmentRepository,
+            appointmentRepository,
+            appointmentRepository,
             patientRepository,
             clinicRepository ?? new FakeClinicRepository(),
             providerRepository ?? new FakeProviderRepository(),

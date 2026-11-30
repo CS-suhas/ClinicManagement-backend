@@ -5,16 +5,16 @@ using ClinicManagement.Domain.Entities;
 
 namespace ClinicManagement.Application.Services;
 
-internal static class AppointmentRepositoryExtensions
+internal static class AppointmentReaderExtensions
 {
     /// <summary>Validates the id and loads the appointment, or throws 404 when it does not exist.</summary>
     public static async Task<Appointment> GetRequiredAppointmentAsync(
-        this IAppointmentRepository appointmentRepository,
+        this IAppointmentReader appointmentReader,
         Guid appointmentId)
     {
         RequestValidator.EnsureGuid(appointmentId, nameof(appointmentId), "Appointment ID");
 
-        return await appointmentRepository.GetAppointmentByIdAsync(appointmentId)
+        return await appointmentReader.GetAppointmentByIdAsync(appointmentId)
             ?? throw new ResourceNotFoundException("Appointment", appointmentId);
     }
 }

@@ -227,6 +227,7 @@ public class ProviderAvailabilityServiceTests
         DateTimeOffset? now = null) =>
         new(
             appointmentRepository,
+            appointmentRepository,
             providerRepository ?? new FakeProviderRepository(),
             new ClinicManagementSettings { DefaultAppointmentDurationMinutes = 20 },
             new FixedTimeProvider(now ?? CurrentTime));

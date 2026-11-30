@@ -151,6 +151,7 @@ public class AppointmentWorkflowServiceTests
         TestCurrentUser? currentUser = null) =>
         new(
             appointmentRepository,
+            appointmentRepository,
             new AppointmentAccessPolicy(currentUser ?? new TestCurrentUser { Patient = DefaultPatient }),
             new FixedTimeProvider(CurrentTime));
 }

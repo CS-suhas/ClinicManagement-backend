@@ -12,7 +12,9 @@ using ClinicManagement.Application.Mapping;
 namespace ClinicManagement.Application.Services;
 
 public class AppointmentService(
-    IAppointmentRepository appointmentRepository,
+    IAppointmentReader appointmentReader,
+    IAppointmentWriter appointmentWriter,
+    IAppointmentQueries appointmentQueries,
     IPatientReader patientReader,
     IClinicRepository clinicRepository,
     IProviderRepository providerRepository,
@@ -48,19 +50,19 @@ public class AppointmentService(
             null);
 
         var newAppointment = request.ToEntity(currentTime);
-        await appointmentRepository.AddAppointmentAsync(newAppointment, request.PatientId, request.ProviderId);
+        await appointmentWriter.AddAppointmentAsync(newAppointment, request.PatientId, request.ProviderId);
         return request.Id;
     }
 
     public async Task<Guid> DeleteAppointmentAsync(Guid appointmentId)
     {
-        await appointmentRepository.GetRequiredAppointmentAsync(appointmentId);
-        return await appointmentRepository.DeleteAppointmentAsync(appointmentId);
+        await appointmentReader.GetRequiredAppointmentAsync(appointmentId);
+        return await appointmentWriter.DeleteAppointmentAsync(appointmentId);
     }
 
     public async Task<List<AppointmentResponse>> GetAllAppointmentsAsync()
     {
-        return (await appointmentRepository.GetAllAppointmentsAsync())
+        return (await appointmentReader.GetAllAppointmentsAsync())
             .Select(appointment => appointment.ToResponse())
             .ToList();
     }
@@ -70,7 +72,7 @@ public class AppointmentService(
     {
         var scoped = await accessPolicy.ScopeSearchAsync(query);
         var offset = scoped.GetOffset();
-        var (items, totalCount) = await appointmentRepository.SearchAppointmentsAsync(scoped, offset);
+        var (items, totalCount) = await appointmentQueries.SearchAppointmentsAsync(scoped, offset);
         return new PagedResponse<AppointmentListResponse>(items, totalCount, scoped.Page, scoped.PageSize);
     }
 
@@ -106,7 +108,7 @@ public class AppointmentService(
         ValidateRequest(request, currentTime);
         schedulingPolicy.EnsureWithinClinicHours(request.AppointmentDateTime);
 
-        var existingAppointment = await appointmentRepository.GetAppointmentByIdAsync(request.Id)
+        var existingAppointment = await appointmentReader.GetAppointmentByIdAsync(request.Id)
             ?? throw new ResourceNotFoundException("Appointment", request.Id);
 
         if (existingAppointment.AppointmentDateTime != request.AppointmentDateTime
@@ -117,7 +119,7 @@ public class AppointmentService(
                 request.AppointmentDateTime,
                 request.Id);
         }
-        return await appointmentRepository.UpdateAppointmentAsync(
+        return await appointmentWriter.UpdateAppointmentAsync(
             request.ToEntity(currentTime),
             request.PatientId,
             request.ProviderId);
@@ -136,7 +138,7 @@ public class AppointmentService(
 
     private async Task<Appointment> GetViewableAppointmentAsync(Guid appointmentId)
     {
-        var appointment = await appointmentRepository.GetRequiredAppointmentAsync(appointmentId);
+        var appointment = await appointmentReader.GetRequiredAppointmentAsync(appointmentId);
         await accessPolicy.EnsureCanViewAsync(appointment);
         return appointment;
     }
