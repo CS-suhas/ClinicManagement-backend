@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Application.Services;
@@ -202,7 +203,8 @@ public class PatientServiceTests
             new FakePatientRepository { ExistingPatient = patient },
             appointmentRepository,
             new FakeAllergyTypeRepository(),
-            new TestCurrentUser { Roles = ["admin"] });
+            Admin,
+            new PatientAccessPolicy(Admin));
 
         var result = await service.GetAppointmentsByPatientIdAsync(patient.Id);
 
@@ -268,8 +270,13 @@ public class PatientServiceTests
             Patient = Patient.Create(patientId, "Ada", "Lovelace", new DateOnly(1985, 12, 10), "ada@example.com", "555-0100")
         };
 
-    private static PatientService CreateService(FakePatientRepository repository, TestCurrentUser? currentUser = null) =>
-        new(repository, new FakeAppointmentRepository(), new FakeAllergyTypeRepository(), currentUser ?? new TestCurrentUser { Roles = ["admin"] });
+    private static readonly TestCurrentUser Admin = new() { Roles = ["admin"] };
+
+    private static PatientService CreateService(FakePatientRepository repository, TestCurrentUser? currentUser = null)
+    {
+        var user = currentUser ?? Admin;
+        return new(repository, new FakeAppointmentRepository(), new FakeAllergyTypeRepository(), user, new PatientAccessPolicy(user));
+    }
 
     private sealed class FakePatientRepository : IPatientRepository
     {

@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
@@ -15,6 +16,7 @@ public class PatientService(
     IAppointmentRepository appointmentRepository,
     IAllergyTypeRepository allergyTypeRepository,
     ICurrentUser currentUser,
+    IPatientAccessPolicy accessPolicy,
     TimeProvider? timeProvider = null) : IPatientService
 {
     private const int RecentVisitCount = 3;
@@ -24,7 +26,7 @@ public class PatientService(
     public async Task<PatientResponse> GetPatientByIdAsync(Guid patientId)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await currentUser.RequirePatientSelfOrAdministratorAsync(patientId);
+        await accessPolicy.EnsureCanReadAsync(patientId);
 
         var patient = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
@@ -37,7 +39,7 @@ public class PatientService(
         currentUser.RequireAuthenticated();
 
         var appointments = (await appointmentRepository.GetAppointmentsByPatientIdAsync(patientId)).ToList();
-        var scope = await ResolvePatientSummaryScopeAsync(patientId, appointments);
+        var scope = await accessPolicy.ResolveSummaryScopeAsync(patientId, appointments);
 
         var patient = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
@@ -93,32 +95,6 @@ public class PatientService(
             recent);
     }
 
-    private async Task<PatientSummaryScope> ResolvePatientSummaryScopeAsync(
-        Guid patientId,
-        IReadOnlyCollection<Appointment> appointments)
-    {
-        if (currentUser.IsAdministrator())
-            return PatientSummaryScope.All;
-
-        if (await currentUser.GetPatientAsync() is { } self && self.Id == patientId)
-            return PatientSummaryScope.All;
-
-        var administeredClinicIds = (await currentUser.GetAdministeredClinicIdsAsync()).ToHashSet();
-        if (administeredClinicIds.Count > 0
-            && appointments.Any(appointment => administeredClinicIds.Contains(appointment.Provider.ClinicId)))
-        {
-            return PatientSummaryScope.ForClinics(administeredClinicIds);
-        }
-
-        if (await currentUser.GetProviderAsync() is { VerificationStatus: ProviderVerificationStatus.VERIFIED } doctor
-            && appointments.Any(appointment => appointment.ProviderId == doctor.Id))
-        {
-            return PatientSummaryScope.ForProvider(doctor.Id);
-        }
-
-        throw new ForbiddenException($"Patient '{patientId}' summary is not visible to the signed-in user.");
-    }
-
     private static PatientVisitResponse ToVisitResponse(Appointment appointment) =>
         new(
             appointment.Id,
@@ -126,23 +102,6 @@ public class PatientService(
             appointment.ReasonForVisit,
             appointment.Status,
             $"{appointment.Provider.FirstName} {appointment.Provider.LastName}");
-
-    private sealed class PatientSummaryScope
-    {
-        public static readonly PatientSummaryScope All = new(_ => true);
-
-        private readonly Func<Appointment, bool> _includes;
-
-        private PatientSummaryScope(Func<Appointment, bool> includes) => _includes = includes;
-
-        public static PatientSummaryScope ForClinics(IReadOnlySet<Guid> clinicIds) =>
-            new(appointment => clinicIds.Contains(appointment.Provider.ClinicId));
-
-        public static PatientSummaryScope ForProvider(Guid providerId) =>
-            new(appointment => appointment.ProviderId == providerId);
-
-        public bool Includes(Appointment appointment) => _includes(appointment);
-    }
 
     public async Task<List<PatientListItemResponse>> GetAllPatientsAsync()
     {
@@ -166,7 +125,7 @@ public class PatientService(
     public async Task<IEnumerable<PatientAllergyResponse>> GetPatientAllergiesAsync(Guid patientId)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await currentUser.RequirePatientSelfOrAdministratorAsync(patientId);
+        await accessPolicy.EnsureCanReadAsync(patientId);
 
         _ = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
@@ -180,7 +139,7 @@ public class PatientService(
         PageQuery query)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await currentUser.RequirePatientSelfOrAdministratorAsync(patientId);
+        await accessPolicy.EnsureCanReadAsync(patientId);
         _ = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
 
@@ -199,7 +158,7 @@ public class PatientService(
         PageQuery query)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await currentUser.RequirePatientSelfOrAdministratorAsync(patientId);
+        await accessPolicy.EnsureCanReadAsync(patientId);
         _ = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
         if (selectedAllergyId.HasValue)
@@ -223,7 +182,7 @@ public class PatientService(
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         RequestValidator.EnsureGuid(request.AllergyId, nameof(request.AllergyId), "Allergy type ID");
-        await currentUser.RequirePatientSelfAsync(patientId);
+        await accessPolicy.EnsureCanEditAsync(patientId);
 
         _ = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
@@ -247,7 +206,7 @@ public class PatientService(
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         RequestValidator.EnsureGuid(allergyId, nameof(allergyId), "Allergy type ID");
-        await currentUser.RequirePatientSelfAsync(patientId);
+        await accessPolicy.EnsureCanEditAsync(patientId);
 
         _ = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
@@ -259,7 +218,7 @@ public class PatientService(
     public async Task<List<AppointmentResponse>> GetAppointmentsByPatientIdAsync(Guid patientId)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await currentUser.RequirePatientSelfOrAdministratorAsync(patientId);
+        await accessPolicy.EnsureCanReadAsync(patientId);
 
         _ = await patientRepository.GetPatientByIdAsync(patientId)
             ?? throw new ResourceNotFoundException("Patient", patientId);
@@ -281,7 +240,7 @@ public class PatientService(
     public async Task<Guid> UpdatePatientAsync(PatientRequest request)
     {
         ValidateRequest(request);
-        await currentUser.RequirePatientSelfAsync(request.Id);
+        await accessPolicy.EnsureCanEditAsync(request.Id);
 
         var patient = await patientRepository.GetPatientByIdAsync(request.Id)
             ?? throw new ResourceNotFoundException("Patient", request.Id);
