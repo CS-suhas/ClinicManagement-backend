@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Application.Services;
@@ -324,16 +325,20 @@ public class ClinicServiceTests
         TestCurrentUser? currentUser = null,
         FakeStatusRepository? statusRepository = null,
         DateTimeOffset? now = null,
-        FakeUserRepository? userRepository = null) =>
-        new(
+        FakeUserRepository? userRepository = null)
+    {
+        var user = currentUser ?? new TestCurrentUser { Roles = ["admin"] };
+        return new(
             clinicRepository,
             providerRepository ?? new FakeProviderRepository(),
             appointmentRepository ?? new FakeAppointmentRepository(),
             clinicAdminRepository ?? new FakeClinicAdminRepository(),
             userRepository ?? new FakeUserRepository(),
             statusRepository ?? new FakeStatusRepository(),
-            currentUser ?? new TestCurrentUser { Roles = ["admin"] },
+            user,
+            new ClinicAccessPolicy(user),
             new FixedTimeProvider(now ?? DefaultNow));
+    }
 
     private static readonly DateTimeOffset DefaultNow = new(2030, 1, 2, 9, 0, 0, TimeSpan.Zero);
 

@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
@@ -18,6 +19,7 @@ public class ClinicService(
     IUserRepository userRepository,
     IStatusRepository statusRepository,
     ICurrentUser currentUser,
+    IClinicAccessPolicy accessPolicy,
     TimeProvider timeProvider) : IClinicService
 {
     public async Task<ClinicResponse> GetClinicByIdAsync(Guid clinicId)
@@ -95,7 +97,7 @@ public class ClinicService(
             ?? throw new ResourceNotFoundException("Clinic", clinicId);
 
         var providers = await providerRepository.GetProvidersByClinicIdAsync(clinicId);
-        var seesApplicants = currentUser.IsAdministrator() || await currentUser.IsClinicAdminOfAsync(clinicId);
+        var seesApplicants = await accessPolicy.CanSeeUnverifiedProvidersAsync(clinicId);
         return providers
             .Where(provider => seesApplicants || provider.VerificationStatus == ProviderVerificationStatus.VERIFIED)
             .Select(provider => provider.ToResponse())
@@ -105,7 +107,7 @@ public class ClinicService(
     public async Task<List<AppointmentResponse>> GetAppointmentsByClinicIdAsync(Guid clinicId)
     {
         RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
-        await currentUser.RequireClinicAdminOrAdministratorAsync(clinicId);
+        await accessPolicy.EnsureCanReadAppointmentsAsync(clinicId);
 
         _ = await clinicRepository.GetClinicByIdAsync(clinicId)
             ?? throw new ResourceNotFoundException("Clinic", clinicId);

@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<IAppointmentAccessPolicy, AppointmentAccessPolicy>();
         services.AddScoped<IPatientAccessPolicy, PatientAccessPolicy>();
+        services.AddScoped<IClinicAccessPolicy, ClinicAccessPolicy>();
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IAllergyTypeService, AllergyTypeService>();
