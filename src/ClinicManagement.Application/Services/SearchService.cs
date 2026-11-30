@@ -1,16 +1,18 @@
 using System.Globalization;
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Common;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Application.Repositories;
-using ClinicManagement.Domain.Enums;
 using ClinicManagement.Domain.Exceptions;
 
 namespace ClinicManagement.Application.Services;
 
 public sealed class SearchService(
     ISearchRepository searchRepository,
-    ICurrentUser currentUser) : ISearchService
+    ICurrentUser currentUser,
+    IPatientAccessPolicy patientAccessPolicy,
+    IProviderAccessPolicy providerAccessPolicy) : ISearchService
 {
     public const int DefaultLimit = 5;
     public const int MaxLimit = 20;
@@ -25,29 +27,19 @@ public sealed class SearchService(
             throw new DomainValidationException($"Search text must be at least {MinQueryLength} characters.", "q");
         var take = ParseLimit(limit);
 
-        var isAdministrator = currentUser.IsAdministrator();
-        var scope = await ResolvePatientScopeAsync(isAdministrator);
+        var scope = await patientAccessPolicy.ResolveSearchScopeAsync();
 
         IReadOnlyList<SearchPatientResult> patients = [];
         if (!scope.IsEmpty)
             patients = await searchRepository.SearchPatientsAsync(term, take, scope);
 
-        var providers = await searchRepository.SearchProvidersAsync(term, take, verifiedOnly: !isAdministrator);
+        var providers = await searchRepository.SearchProvidersAsync(
+            term,
+            take,
+            verifiedOnly: !providerAccessPolicy.CanSeeUnverifiedProviders());
         var clinics = await searchRepository.SearchClinicsAsync(term, take);
 
         return new SearchResponse(patients, providers, clinics);
-    }
-
-    private async Task<PatientSearchScope> ResolvePatientScopeAsync(bool isAdministrator)
-    {
-        if (isAdministrator)
-            return PatientSearchScope.All;
-
-        var provider = await currentUser.GetProviderAsync();
-        Guid? providerId = provider is { VerificationStatus: ProviderVerificationStatus.VERIFIED } ? provider.Id : null;
-        var clinicIds = (await currentUser.GetAdministeredClinicIdsAsync()).Distinct().ToList();
-
-        return new PatientSearchScope(false, providerId, clinicIds);
     }
 
     private static int ParseLimit(string? limit)

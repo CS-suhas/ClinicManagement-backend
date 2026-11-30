@@ -1,6 +1,7 @@
 using ClinicManagement.Application.Common;
 using ClinicManagement.Application.Common.Exceptions;
 using ClinicManagement.Application.Interfaces;
+using ClinicManagement.Application.Repositories;
 using ClinicManagement.Domain.Entities;
 using ClinicManagement.Domain.Enums;
 
@@ -49,5 +50,17 @@ public sealed class PatientAccessPolicy(ICurrentUser currentUser) : IPatientAcce
         }
 
         throw new ForbiddenException($"Patient '{patientId}' summary is not visible to the signed-in user.");
+    }
+
+    public async Task<PatientSearchScope> ResolveSearchScopeAsync()
+    {
+        if (currentUser.IsAdministrator())
+            return PatientSearchScope.All;
+
+        var provider = await currentUser.GetProviderAsync();
+        Guid? providerId = provider is { VerificationStatus: ProviderVerificationStatus.VERIFIED } ? provider.Id : null;
+        var clinicIds = (await currentUser.GetAdministeredClinicIdsAsync()).Distinct().ToList();
+
+        return new PatientSearchScope(false, providerId, clinicIds);
     }
 }

@@ -1,5 +1,6 @@
 using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Common.Exceptions;
+using ClinicManagement.Application.Repositories;
 using static ClinicManagement.Application.Tests.PolicyTestData;
 
 namespace ClinicManagement.Application.Tests;
@@ -138,5 +139,45 @@ public class PatientAccessPolicyTests
     {
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => new PatientAccessPolicy(Anonymous()).ResolveSummaryScopeAsync(Guid.NewGuid(), []));
+    }
+
+    [Fact]
+    public async Task ResolveSearchScopeAsync_GivesAdministratorEveryPatient()
+    {
+        var scope = await new PatientAccessPolicy(Administrator()).ResolveSearchScopeAsync();
+
+        Assert.Same(PatientSearchScope.All, scope);
+    }
+
+    [Fact]
+    public async Task ResolveSearchScopeAsync_CombinesVerifiedProviderAndDistinctAdministeredClinics()
+    {
+        var doctor = NewProvider();
+        var clinicId = Guid.NewGuid();
+        var caller = new TestCurrentUser { Provider = doctor, AdministeredClinicIds = [clinicId, clinicId] };
+
+        var scope = await new PatientAccessPolicy(caller).ResolveSearchScopeAsync();
+
+        Assert.False(scope.AllPatients);
+        Assert.Equal(doctor.Id, scope.ProviderId);
+        Assert.Equal(clinicId, Assert.Single(scope.ClinicIds));
+    }
+
+    [Fact]
+    public async Task ResolveSearchScopeAsync_IgnoresUnverifiedProviderProfile()
+    {
+        var scope = await new PatientAccessPolicy(new TestCurrentUser { Provider = NewPendingProvider() })
+            .ResolveSearchScopeAsync();
+
+        Assert.Null(scope.ProviderId);
+        Assert.True(scope.IsEmpty);
+    }
+
+    [Fact]
+    public async Task ResolveSearchScopeAsync_IsEmptyForPatient()
+    {
+        var scope = await new PatientAccessPolicy(new TestCurrentUser { Patient = NewPatient() }).ResolveSearchScopeAsync();
+
+        Assert.True(scope.IsEmpty);
     }
 }

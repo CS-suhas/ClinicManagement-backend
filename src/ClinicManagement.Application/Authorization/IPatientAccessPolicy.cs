@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Repositories;
 using ClinicManagement.Domain.Entities;
 
 namespace ClinicManagement.Application.Authorization;
@@ -17,4 +18,10 @@ public interface IPatientAccessPolicy
     /// and their own for a verified provider who treats the patient.
     /// </summary>
     Task<PatientSummaryScope> ResolveSummaryScopeAsync(Guid patientId, IReadOnlyCollection<Appointment> appointments);
+
+    /// <summary>
+    /// Resolves which patients the signed-in user may find through global search: every patient for administrators,
+    /// otherwise the patients of the caller's verified provider profile and of the clinics they administer.
+    /// </summary>
+    Task<PatientSearchScope> ResolveSearchScopeAsync();
 }
