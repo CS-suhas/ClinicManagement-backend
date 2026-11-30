@@ -2,106 +2,25 @@ using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
-using ClinicManagement.Application.Common.Exceptions;
 using ClinicManagement.Application.Mapping;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Domain.Exceptions;
-using ClinicManagement.Domain.Entities;
-using ClinicManagement.Domain.Enums;
 
 namespace ClinicManagement.Application.Services;
 
 public class PatientService(
     IPatientRepository patientRepository,
     IAppointmentRepository appointmentRepository,
-    IAllergyTypeRepository allergyTypeRepository,
-    ICurrentUser currentUser,
-    IPatientAccessPolicy accessPolicy,
-    TimeProvider? timeProvider = null) : IPatientService
+    IPatientAccessPolicy accessPolicy) : IPatientService
 {
-    private const int RecentVisitCount = 3;
-
-    private TimeProvider Clock => timeProvider ?? TimeProvider.System;
-
     public async Task<PatientResponse> GetPatientByIdAsync(Guid patientId)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
 
-        var patient = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
+        var patient = await patientRepository.GetRequiredPatientAsync(patientId);
         return patient.ToResponse();
     }
-
-    public async Task<PatientSummaryResponse> GetPatientSummaryAsync(Guid patientId)
-    {
-        RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        currentUser.RequireAuthenticated();
-
-        var appointments = (await appointmentRepository.GetAppointmentsByPatientIdAsync(patientId)).ToList();
-        var scope = await accessPolicy.ResolveSummaryScopeAsync(patientId, appointments);
-
-        var patient = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
-
-        var visible = appointments.Where(scope.Includes).ToList();
-        var now = Clock.GetUtcNow();
-        var active = visible
-            .Where(appointment => appointment.Status is not (AppointmentStatus.DECLINED or AppointmentStatus.CANCELLED))
-            .ToList();
-
-        var lastVisit = active
-            .Where(appointment => appointment.AppointmentDateTime < now)
-            .OrderByDescending(appointment => appointment.AppointmentDateTime)
-            .ThenBy(appointment => appointment.Id)
-            .FirstOrDefault();
-        var nextVisit = active
-            .Where(appointment => appointment.AppointmentDateTime >= now)
-            .OrderBy(appointment => appointment.AppointmentDateTime)
-            .ThenBy(appointment => appointment.Id)
-            .FirstOrDefault();
-        var recent = visible
-            .OrderByDescending(appointment => appointment.AppointmentDateTime)
-            .ThenBy(appointment => appointment.Id)
-            .Take(RecentVisitCount)
-            .Select(ToVisitResponse)
-            .ToList();
-
-        var allergies = (await patientRepository.GetAllergiesByPatientIdAsync(patientId))
-            .Select(allergy => new PatientSummaryAllergy(
-                allergy.AllergyId,
-                allergy.AllergyType.Name,
-                allergy.Severity))
-            .ToList();
-
-        return new PatientSummaryResponse(
-            new PatientSummaryPatient(
-                patient.Id,
-                patient.FirstName,
-                patient.LastName,
-                patient.DateOfBirth,
-                patient.Email,
-                patient.PhoneNumber),
-            allergies,
-            lastVisit is null ? null : ToVisitResponse(lastVisit),
-            nextVisit is null ? null : ToVisitResponse(nextVisit),
-            new PatientVisitCounts(
-                visible.Count,
-                visible.Count(appointment => appointment.Status == AppointmentStatus.REQUESTED),
-                visible.Count(appointment => appointment.Status == AppointmentStatus.CONFIRMED),
-                visible.Count(appointment => appointment.Status == AppointmentStatus.COMPLETED),
-                visible.Count(appointment => appointment.Status == AppointmentStatus.CANCELLED),
-                visible.Count(appointment => appointment.Status == AppointmentStatus.DECLINED)),
-            recent);
-    }
-
-    private static PatientVisitResponse ToVisitResponse(Appointment appointment) =>
-        new(
-            appointment.Id,
-            appointment.AppointmentDateTime,
-            appointment.ReasonForVisit,
-            appointment.Status,
-            $"{appointment.Provider.FirstName} {appointment.Provider.LastName}");
 
     public async Task<List<PatientListItemResponse>> GetAllPatientsAsync()
     {
@@ -122,106 +41,12 @@ public class PatientService(
             query.PageSize);
     }
 
-    public async Task<IEnumerable<PatientAllergyResponse>> GetPatientAllergiesAsync(Guid patientId)
-    {
-        RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await accessPolicy.EnsureCanReadAsync(patientId);
-
-        _ = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
-
-        var allergies = await patientRepository.GetAllergiesByPatientIdAsync(patientId);
-        return allergies.Select(allergy => allergy.ToResponse());
-    }
-
-    public async Task<PagedResponse<PatientAllergyResponse>> SearchPatientAllergiesAsync(
-        Guid patientId,
-        PageQuery query)
-    {
-        RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await accessPolicy.EnsureCanReadAsync(patientId);
-        _ = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
-
-        var offset = query.GetOffset();
-        var (items, totalCount) = await patientRepository.SearchPatientAllergiesAsync(patientId, query, offset);
-        return new PagedResponse<PatientAllergyResponse>(
-            items.Select(item => item.ToResponse()).ToArray(),
-            totalCount,
-            query.Page,
-            query.PageSize);
-    }
-
-    public async Task<PagedResponse<AllergyTypeResponse>> GetSelectableAllergyTypesAsync(
-        Guid patientId,
-        Guid? selectedAllergyId,
-        PageQuery query)
-    {
-        RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        await accessPolicy.EnsureCanReadAsync(patientId);
-        _ = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
-        if (selectedAllergyId.HasValue)
-            RequestValidator.EnsureGuid(selectedAllergyId.Value, nameof(selectedAllergyId), "Allergy type ID");
-
-        var offset = query.GetOffset();
-        var (items, totalCount) = await patientRepository.GetSelectableAllergyTypesAsync(
-            patientId,
-            selectedAllergyId,
-            query,
-            offset);
-        var counts = await allergyTypeRepository.GetPatientCountsByAllergyTypeAsync();
-        return new PagedResponse<AllergyTypeResponse>(
-            items.Select(item => item.ToResponse(counts.GetValueOrDefault(item.Id))).ToArray(),
-            totalCount,
-            query.Page,
-            query.PageSize);
-    }
-
-    public async Task<Guid> UpsertPatientAllergyAsync(Guid patientId, PatientAllergyRequest request)
-    {
-        RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        RequestValidator.EnsureGuid(request.AllergyId, nameof(request.AllergyId), "Allergy type ID");
-        await accessPolicy.EnsureCanEditAsync(patientId);
-
-        _ = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
-        _ = await allergyTypeRepository.GetAllergyTypeByIdAsync(request.AllergyId)
-            ?? throw new ResourceNotFoundException("Allergy type", request.AllergyId);
-
-        var severity = request.Severity;
-        if (!Enum.IsDefined(severity))
-        {
-            throw new DomainValidationException("Allergy severity is invalid.", nameof(request.Severity));
-        }
-
-        return await patientRepository.UpsertPatientAllergyAsync(
-            patientId,
-            request.AllergyId,
-            severity,
-            request.Notes);
-    }
-
-    public async Task<Guid> DeletePatientAllergyAsync(Guid patientId, Guid allergyId)
-    {
-        RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
-        RequestValidator.EnsureGuid(allergyId, nameof(allergyId), "Allergy type ID");
-        await accessPolicy.EnsureCanEditAsync(patientId);
-
-        _ = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
-        if (await patientRepository.DeletePatientAllergyAsync(patientId, allergyId) == Guid.Empty)
-            throw new ResourceNotFoundException("Patient allergy", allergyId);
-        return allergyId;
-    }
-
     public async Task<List<AppointmentResponse>> GetAppointmentsByPatientIdAsync(Guid patientId)
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
 
-        _ = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
+        await patientRepository.GetRequiredPatientAsync(patientId);
 
         var appointments = await appointmentRepository.GetAppointmentsByPatientIdAsync(patientId);
         return appointments.Select(appointment => appointment.ToResponse()).ToList();
@@ -242,8 +67,7 @@ public class PatientService(
         ValidateRequest(request);
         await accessPolicy.EnsureCanEditAsync(request.Id);
 
-        var patient = await patientRepository.GetPatientByIdAsync(request.Id)
-            ?? throw new ResourceNotFoundException("Patient", request.Id);
+        var patient = await patientRepository.GetRequiredPatientAsync(request.Id);
 
         request.ApplyTo(patient);
         await patientRepository.UpdatePatientAsync(patient);
@@ -254,8 +78,7 @@ public class PatientService(
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
 
-        var patient = await patientRepository.GetPatientByIdAsync(patientId)
-            ?? throw new ResourceNotFoundException("Patient", patientId);
+        var patient = await patientRepository.GetRequiredPatientAsync(patientId);
 
         if (await patientRepository.HasDependentRecordsAsync(patientId))
         {

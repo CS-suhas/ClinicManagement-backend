@@ -46,8 +46,8 @@ public static class PatientEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        patients.MapGet("/{id}/summary", async (Guid id, [FromServices] IPatientService patientService) =>
-            Results.Ok(await patientService.GetPatientSummaryAsync(id)))
+        patients.MapGet("/{id}/summary", async (Guid id, [FromServices] IPatientSummaryService summaryService) =>
+            Results.Ok(await summaryService.GetPatientSummaryAsync(id)))
             .WithName("GetPatientSummary")
             .WithSummary("Get a patient's summary")
             .WithDescription("Returns the patient, their allergies, last and next visit (ignoring declined and cancelled appointments), appointment counts by status, and the three most recent visits. Visible to administrators, the patient, a clinic administrator of a clinic where the patient has an appointment (sees appointments at that clinic only), and a verified doctor with an appointment with the patient (sees their own appointments only). Other callers get 403, including for unknown ids; administrators get 404 for an unknown id.")
@@ -109,8 +109,8 @@ public static class PatientEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        patients.MapGet("/{id}/allergies", async (Guid id, [FromServices] IPatientService patientService) =>
-            Results.Ok(await patientService.GetPatientAllergiesAsync(id)))
+        patients.MapGet("/{id}/allergies", async (Guid id, [FromServices] IPatientAllergyService allergyService) =>
+            Results.Ok(await allergyService.GetPatientAllergiesAsync(id)))
             .WithName("GetPatientAllergies")
             .WithSummary("List a patient's allergies")
             .WithDescription("Returns every allergy recorded for the patient, with severity and notes. " + SelfOrAdminRule)
@@ -123,8 +123,8 @@ public static class PatientEndpoints
         patients.MapGet("/{id}/allergies/search", async (
             Guid id,
             [AsParameters] PageQuery query,
-            [FromServices] IPatientService patientService) =>
-            Results.Ok(await patientService.SearchPatientAllergiesAsync(id, query)))
+            [FromServices] IPatientAllergyService allergyService) =>
+            Results.Ok(await allergyService.SearchPatientAllergiesAsync(id, query)))
             .WithName("SearchPatientAllergies")
             .WithSummary("Search a patient's allergies")
             .WithDescription("Searches the patient's recorded allergies and returns a page (page from 1, pageSize 1 to 100, default 20). " + SelfOrAdminRule)
@@ -139,8 +139,8 @@ public static class PatientEndpoints
             Guid id,
             Guid? selectedAllergyId,
             [AsParameters] PageQuery query,
-            [FromServices] IPatientService patientService) =>
-            Results.Ok(await patientService.GetSelectableAllergyTypesAsync(id, selectedAllergyId, query)))
+            [FromServices] IPatientAllergyService allergyService) =>
+            Results.Ok(await allergyService.GetSelectableAllergyTypesAsync(id, selectedAllergyId, query)))
             .WithName("GetPatientAllergyOptions")
             .WithSummary("List allergy types a patient can still record")
             .WithDescription("Returns a page of allergy types not yet recorded for the patient, for an allergy picker. Pass selectedAllergyId when editing an existing allergy so that it stays in the options. " + SelfOrAdminRule)
@@ -154,9 +154,9 @@ public static class PatientEndpoints
         patients.MapPost("/{id}/allergies", async (
             Guid id,
             [FromBody] PatientAllergyRequest request,
-            [FromServices] IPatientService patientService) =>
+            [FromServices] IPatientAllergyService allergyService) =>
         {
-            var allergyId = await patientService.UpsertPatientAllergyAsync(id, request);
+            var allergyId = await allergyService.UpsertPatientAllergyAsync(id, request);
             return Results.Created($"/api/patients/{id}/allergies/{request.AllergyId}", new { allergyId });
         })
             .WithName("AddPatientAllergy")
@@ -172,11 +172,11 @@ public static class PatientEndpoints
             Guid id,
             Guid allergyId,
             [FromBody] PatientAllergyRequest request,
-            [FromServices] IPatientService patientService) =>
+            [FromServices] IPatientAllergyService allergyService) =>
         {
             if (request.AllergyId != allergyId)
                 return Results.BadRequest();
-            await patientService.UpsertPatientAllergyAsync(id, request);
+            await allergyService.UpsertPatientAllergyAsync(id, request);
             return Results.NoContent();
         })
             .WithName("UpdatePatientAllergy")
@@ -191,9 +191,9 @@ public static class PatientEndpoints
         patients.MapDelete("/{id}/allergies/{allergyId}", async (
             Guid id,
             Guid allergyId,
-            [FromServices] IPatientService patientService) =>
+            [FromServices] IPatientAllergyService allergyService) =>
         {
-            await patientService.DeletePatientAllergyAsync(id, allergyId);
+            await allergyService.DeletePatientAllergyAsync(id, allergyId);
             return Results.NoContent();
         })
             .WithName("DeletePatientAllergy")
