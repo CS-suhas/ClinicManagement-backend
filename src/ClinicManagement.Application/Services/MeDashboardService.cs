@@ -1,4 +1,5 @@
 using ClinicManagement.Application.Common;
+using ClinicManagement.Application.Common.Settings;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Application.Repositories;
@@ -8,6 +9,7 @@ namespace ClinicManagement.Application.Services;
 public sealed class MeDashboardService(
     IStatusRepository statusRepository,
     ICurrentUser currentUser,
+    ClinicManagementSettings clinicSettings,
     TimeProvider timeProvider) : IMeDashboardService
 {
     public async Task<MeDashboardResponse> GetDashboardAsync()
@@ -15,9 +17,11 @@ public sealed class MeDashboardService(
         currentUser.RequireAuthenticated();
 
         var now = timeProvider.GetUtcNow();
-        var todayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
-        var todayEnd = todayStart.AddDays(1);
-        var weekEnd = todayStart.AddDays(7);
+        var zone = clinicSettings.TimeZone;
+        var today = zone.Today(now);
+        var todayStart = zone.StartOfDay(today);
+        var todayEnd = zone.StartOfDay(today.AddDays(1));
+        var weekEnd = zone.StartOfDay(today.AddDays(7));
 
         AdminDashboardSection? admin = null;
         if (currentUser.IsInRole(Roles.Admin))

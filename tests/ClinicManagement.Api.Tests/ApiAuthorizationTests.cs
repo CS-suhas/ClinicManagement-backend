@@ -1192,7 +1192,7 @@ public sealed class ApiAuthorizationTests(ClinicApiFactory factory)
         var day = BusyDay();
         var doctor = Provider.Create(Guid.NewGuid(), world.Clinic.Id, "Busy", "Doctor", "Cardiology");
         Factory.Store.Providers.Add(doctor);
-        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), ClinicOffset);
         var requested = AddAppointment(world.Patient, doctor, dayStart.AddHours(8), AppointmentStatus.REQUESTED);
         var confirmed = AddAppointment(world.Patient, doctor, dayStart.AddHours(8).AddMinutes(20), AppointmentStatus.CONFIRMED);
         var declined = AddAppointment(world.Patient, doctor, dayStart.AddHours(9), AppointmentStatus.DECLINED);
@@ -1566,7 +1566,7 @@ public sealed class ApiAuthorizationTests(ClinicApiFactory factory)
     public async Task Booking_AcceptsStartAtClinicOpeningAndEndAtClosing(int hour, int minute)
     {
         var world = SeedWorld();
-        var when = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(4).AddHours(hour).AddMinutes(minute), TimeSpan.Zero);
+        var when = new DateTimeOffset(DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(4).AddHours(hour).AddMinutes(minute), DateTimeKind.Unspecified), ClinicOffset);
         var request = new AppointmentRequest(Guid.NewGuid(), world.Patient.Id, world.Doctor.Id, when, "Checkup");
 
         using var response = await SendAsync(HttpMethod.Post, "/api/appointments", world.PatientSubject, request);
@@ -1578,13 +1578,24 @@ public sealed class ApiAuthorizationTests(ClinicApiFactory factory)
     public async Task Booking_RejectsStartOneMinuteBeforeClinicOpening()
     {
         var world = SeedWorld();
-        var when = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(4).AddHours(7).AddMinutes(59), TimeSpan.Zero);
+        var when = new DateTimeOffset(DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(4).AddHours(7).AddMinutes(59), DateTimeKind.Unspecified), ClinicOffset);
         var request = new AppointmentRequest(Guid.NewGuid(), world.Patient.Id, world.Doctor.Id, when, "Checkup");
 
         using var response = await SendAsync(HttpMethod.Post, "/api/appointments", world.PatientSubject, request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.DoesNotContain(Factory.Store.Appointments, appointment => appointment.Id == request.Id);
+    }
+
+    [Fact]
+    public async Task AppointmentSettings_IncludeTheClinicTimeZone()
+    {
+        using var response = await SendAsync(HttpMethod.Get, "/api/appointment-settings", subject: null);
+        using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("08:00:00", document.RootElement.GetProperty("clinicOpeningTime").GetString());
+        Assert.Equal("Asia/Colombo", document.RootElement.GetProperty("clinicTimeZone").GetString());
     }
 
     [Fact]

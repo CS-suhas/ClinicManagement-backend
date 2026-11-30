@@ -194,6 +194,34 @@ public class ProviderAvailabilityServiceTests
         Assert.NotNull(summary.NextAvailableStart);
     }
 
+    [Fact]
+    public async Task GetProviderBusySlotsAsync_QueriesTheClinicTimeZoneDay()
+    {
+        var repository = new FakeAppointmentRepository();
+        var service = CreateService(repository, clinicTimeZone: "Asia/Colombo");
+
+        await service.GetProviderBusySlotsAsync(Guid.NewGuid(), "2030-01-02");
+
+        var colombo = TimeSpan.FromHours(5.5);
+        Assert.Equal(new DateTimeOffset(2030, 1, 2, 0, 0, 0, colombo), repository.ActiveStartTimeRange?.Start);
+        Assert.Equal(new DateTimeOffset(2030, 1, 3, 0, 0, 0, colombo), repository.ActiveStartTimeRange?.End);
+    }
+
+    [Fact]
+    public async Task GetProviderSummaryAsync_FindsSlotsInTheClinicTimeZone()
+    {
+        var colombo = TimeSpan.FromHours(5.5);
+        var service = CreateService(
+            new FakeAppointmentRepository(),
+            providerRepository: new FakeProviderRepository { ConfiguredProvider = SummaryProvider },
+            now: new DateTimeOffset(2030, 1, 2, 10, 50, 0, TimeSpan.Zero),
+            clinicTimeZone: "Asia/Colombo");
+
+        var summary = await service.GetProviderSummaryAsync(SummaryProvider.Id);
+
+        Assert.Equal(new DateTimeOffset(2030, 1, 3, 8, 0, 0, colombo), summary.NextAvailableStart);
+    }
+
     private static readonly Clinic SummaryClinic = Clinic.Create(Guid.NewGuid(), "Riverside", "1 River Road", "555-0100");
     private static readonly Provider SummaryProvider = Provider.Create(Guid.NewGuid(), "Alan", "Turing", "Computing", SummaryClinic);
 
@@ -224,11 +252,12 @@ public class ProviderAvailabilityServiceTests
     private static ProviderAvailabilityService CreateService(
         FakeAppointmentRepository appointmentRepository,
         FakeProviderRepository? providerRepository = null,
-        DateTimeOffset? now = null) =>
+        DateTimeOffset? now = null,
+        string clinicTimeZone = "UTC") =>
         new(
             appointmentRepository,
             appointmentRepository,
             providerRepository ?? new FakeProviderRepository(),
-            new ClinicManagementSettings { DefaultAppointmentDurationMinutes = 20 },
+            new ClinicManagementSettings { DefaultAppointmentDurationMinutes = 20, ClinicTimeZone = clinicTimeZone },
             new FixedTimeProvider(now ?? CurrentTime));
 }

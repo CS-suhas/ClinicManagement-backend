@@ -1,5 +1,6 @@
 import { asObjects, countBy, inTransaction, insertAll } from "./db.js";
 import { defaultSeed } from "./fake-data.js";
+import { defaultClinicTimeZone } from "./clinic-time.js";
 import { createDemoActivity, demoIdPrefixes } from "./demo-data.js";
 
 const patientEmail = process.env.DEMO_PATIENT_EMAIL ?? "demo-patient@clinic.local";
@@ -70,6 +71,7 @@ await inTransaction(async (connection) => {
     allergyTypes,
     patientAllergyIds,
     booked,
+    timeZone: process.env.CLINIC_TIME_ZONE ?? defaultClinicTimeZone,
   });
   await insertAll(connection, data);
 

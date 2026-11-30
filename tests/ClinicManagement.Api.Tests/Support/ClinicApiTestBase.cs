@@ -11,6 +11,9 @@ public abstract class ClinicApiTestBase(ClinicApiFactory factory)
     protected static readonly DateTimeOffset Booking = new(
         DateTime.UtcNow.Date.AddDays(3).AddHours(10), TimeSpan.Zero);
 
+    /// <summary>UTC offset of the clinic time zone in appsettings.json (Asia/Colombo).</summary>
+    protected static readonly TimeSpan ClinicOffset = TimeSpan.FromHours(5.5);
+
     protected const string CalendarQuery = "from=2030-01-01T00:00:00Z&to=2030-01-08T00:00:00Z";
 
     protected World SeedWorld()

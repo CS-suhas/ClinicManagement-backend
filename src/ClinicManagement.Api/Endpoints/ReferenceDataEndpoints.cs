@@ -20,10 +20,11 @@ public static class ReferenceDataEndpoints
                 TypedResults.Ok(new AppointmentSettingsResponse(
                     settings.DefaultAppointmentDurationMinutes,
                     settings.DefaultClinicStartTime,
-                    settings.DefaultClinicEndTime)))
+                    settings.DefaultClinicEndTime,
+                    settings.ClinicTimeZone)))
             .WithName("GetAppointmentSettings")
             .WithSummary("Get appointment duration and clinic hours")
-            .WithDescription("Public. Returns the configured appointment duration in minutes and the clinic opening and closing times, used to build booking slots.")
+            .WithDescription("Public. Returns the configured appointment duration in minutes and the clinic opening and closing times (wall-clock times in ClinicTimeZone, an IANA zone id), used to build booking slots.")
             .Produces<AppointmentSettingsResponse>(StatusCodes.Status200OK);
 
         return app;
@@ -33,4 +34,5 @@ public static class ReferenceDataEndpoints
 public sealed record AppointmentSettingsResponse(
     int AppointmentDurationMinutes,
     TimeOnly ClinicOpeningTime,
-    TimeOnly ClinicClosingTime);
+    TimeOnly ClinicClosingTime,
+    string ClinicTimeZone);

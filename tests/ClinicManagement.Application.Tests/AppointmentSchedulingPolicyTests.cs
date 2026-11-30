@@ -45,6 +45,37 @@ public class AppointmentSchedulingPolicyTests
         Assert.Equal("AppointmentDateTime", exception.PropertyName);
     }
 
+    private static readonly ClinicManagementSettings ColomboSettings = new()
+    {
+        DefaultAppointmentDurationMinutes = 20,
+        DefaultClinicStartTime = new TimeOnly(8, 0),
+        DefaultClinicEndTime = new TimeOnly(16, 0),
+        ClinicTimeZone = "Asia/Colombo"
+    };
+
+    [Theory]
+    [InlineData("2030-01-02T08:00:00+05:30")]
+    [InlineData("2030-01-02T02:30:00Z")]
+    [InlineData("2030-01-02T10:10:00Z")]
+    public void EnsureWithinClinicHours_UsesClinicTimeZoneWallClock(string when)
+    {
+        var policy = new AppointmentSchedulingPolicy(ColomboSettings, new FakeAppointmentRepository());
+
+        policy.EnsureWithinClinicHours(DateTimeOffset.Parse(when, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("2030-01-02T07:59:00+05:30")]
+    [InlineData("2030-01-02T11:00:00Z")]
+    [InlineData("2030-01-02T10:11:00Z")]
+    public void EnsureWithinClinicHours_RejectsTimesOutsideClinicTimeZoneHours(string when)
+    {
+        var policy = new AppointmentSchedulingPolicy(ColomboSettings, new FakeAppointmentRepository());
+
+        Assert.Throws<AppointmentOutsideClinicHoursException>(
+            () => policy.EnsureWithinClinicHours(DateTimeOffset.Parse(when, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
     [Fact]
     public void EnsureWithinClinicHours_RejectsAppointmentCrossingMidnight()
     {

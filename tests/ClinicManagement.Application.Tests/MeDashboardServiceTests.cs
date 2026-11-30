@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Common.Settings;
 using ClinicManagement.Domain.Enums;
 using ClinicManagement.Application.Models;
 using ClinicManagement.Application.Repositories;
@@ -183,11 +184,28 @@ public class MeDashboardServiceTests
         Assert.Equal(new DateTimeOffset(2030, 3, 9, 0, 0, 0, TimeSpan.Zero), repository.PlatformWindow?.Start);
     }
 
+    [Fact]
+    public async Task GetDashboardAsync_UsesTheClinicTimeZoneDay()
+    {
+        var repository = new FakeStatusRepository();
+        var earlyMorningInColombo = new DateTimeOffset(2030, 3, 9, 20, 0, 0, TimeSpan.Zero);
+        var service = CreateService(
+            repository,
+            new TestCurrentUser { Roles = ["admin"] },
+            earlyMorningInColombo,
+            new ClinicManagementSettings { ClinicTimeZone = "Asia/Colombo" });
+
+        await service.GetDashboardAsync();
+
+        Assert.Equal(new DateTimeOffset(2030, 3, 10, 0, 0, 0, TimeSpan.FromHours(5.5)), repository.PlatformWindow?.Start);
+    }
+
     private static MeDashboardService CreateService(
         FakeStatusRepository repository,
         TestCurrentUser currentUser,
-        DateTimeOffset? now = null) =>
-        new(repository, currentUser, new FixedClock(now ?? LateEveningAtPlusTwo));
+        DateTimeOffset? now = null,
+        ClinicManagementSettings? settings = null) =>
+        new(repository, currentUser, settings ?? new ClinicManagementSettings(), new FixedClock(now ?? LateEveningAtPlusTwo));
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {

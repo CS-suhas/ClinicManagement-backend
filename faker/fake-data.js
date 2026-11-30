@@ -10,6 +10,7 @@ import {
   specialties,
   selfRegisteredProviderPlan,
 } from "./reference-data.js";
+import { defaultClinicTimeZone, localDay, zonedInstant } from "./clinic-time.js";
 
 export const seedClinicName = "Training Clinic (clinic-management-demo-v2)";
 export const seedClinicId = "5eed0002-c11c-4a5e-8000-000000000001";
@@ -55,11 +56,6 @@ function toDateString(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-function utcMidnight(ms) {
-  const date = new Date(ms);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
-
 function ageInYears(dobMs, atMs) {
   return (atMs - dobMs) / year;
 }
@@ -73,6 +69,7 @@ export function createSeedData({
   existingEmails = [],
   pastWeeks = 10,
   futureWeeks = 5,
+  timeZone = defaultClinicTimeZone,
 } = {}) {
   if (!Number.isInteger(patientCount) || patientCount < 0) {
     throw new RangeError("Patient count must be a non-negative integer.");
@@ -91,7 +88,7 @@ export function createSeedData({
   faker.seed(seed);
 
   const nowMs = now.getTime();
-  const todayMs = utcMidnight(nowMs);
+  const todayMs = localDay(timeZone, nowMs);
   const between = (min, max) => min + faker.number.float({ min: 0, max: 1 }) * (max - min);
   const chance = (probability) => faker.number.float({ min: 0, max: 1 }) < probability;
   const weighted = (weights) =>
@@ -495,7 +492,7 @@ export function createSeedData({
   }
 
   function tryBook(provider, startMs, earliestCreatedMs, allowInactive) {
-    const dayKey = startMs - (startMs % day);
+    const dayKey = localDay(timeZone, startMs);
     for (let attempt = 0; attempt < 12; attempt++) {
       const patient = pickPatientCandidate(provider);
       if (!patient) return null;
@@ -537,7 +534,11 @@ export function createSeedData({
       const chosen = faker.helpers.arrayElements(slotIndexes, Math.min(bookings, slotsPerDay)).sort((a, b) => a - b);
 
       for (const slot of chosen) {
-        const startMs = dayMs + appointmentSettings.clinicStartMinutes * minute + slot * slotMs;
+        const startMs = zonedInstant(
+          timeZone,
+          dayMs,
+          appointmentSettings.clinicStartMinutes + slot * appointmentSettings.durationMinutes,
+        );
         if (startMs <= provider.availableFromMs + day) continue;
 
         const booked = tryBook(provider, startMs, 0, true);

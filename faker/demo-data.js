@@ -1,5 +1,6 @@
 import { Faker, en } from "@faker-js/faker";
 import { allergySeverities, appointmentSettings, defaultSeed, toTimestamp } from "./fake-data.js";
+import { defaultClinicTimeZone, localDay, zonedInstant } from "./clinic-time.js";
 import { allergyCatalog, allergyNotes, genericReasons, specialties } from "./reference-data.js";
 
 export const demoIdPrefixes = Object.freeze({
@@ -35,11 +36,6 @@ const minOpenRequests = 5;
 const msOf = (value) => (value instanceof Date ? value.getTime() : Date.parse(value));
 const dobMsOf = (value) => (value instanceof Date ? value.getTime() : Date.parse(`${value}T00:00:00Z`));
 
-function utcMidnight(ms) {
-  const date = new Date(ms);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
-
 export function createDemoActivity({
   now = new Date(),
   seed = defaultSeed,
@@ -52,6 +48,7 @@ export function createDemoActivity({
   booked = [],
   pastWeeks = 6,
   futureWeeks = 3,
+  timeZone = defaultClinicTimeZone,
 }) {
   if (!patient?.Id || !provider?.Id) {
     throw new TypeError("The demo patient and demo provider are required.");
@@ -61,7 +58,7 @@ export function createDemoActivity({
   faker.seed(seed);
 
   const nowMs = now.getTime();
-  const todayMs = utcMidnight(nowMs);
+  const todayMs = localDay(timeZone, nowMs);
   const between = (min, max) => min + faker.number.float({ min: 0, max: 1 }) * (max - min);
   const chance = (probability) => faker.number.float({ min: 0, max: 1 }) < probability;
   const weighted = (weights) =>
@@ -112,10 +109,10 @@ export function createDemoActivity({
   const patientDays = new Set();
   const hold = (providerId, patientId, startMs) => {
     providerSlots.add(`${providerId}|${startMs}`);
-    patientDays.add(`${patientId}|${utcMidnight(startMs)}`);
+    patientDays.add(`${patientId}|${localDay(timeZone, startMs)}`);
   };
   const isFree = (providerId, patientId, startMs) =>
-    !providerSlots.has(`${providerId}|${startMs}`) && !patientDays.has(`${patientId}|${utcMidnight(startMs)}`);
+    !providerSlots.has(`${providerId}|${startMs}`) && !patientDays.has(`${patientId}|${localDay(timeZone, startMs)}`);
   for (const row of booked) hold(row.ProviderId, row.PatientId, msOf(row.AppointmentDateTime));
 
   function timeline(startMs, status) {
@@ -173,7 +170,8 @@ export function createDemoActivity({
     return appointment;
   }
 
-  const slotStart = (dayMs, slot) => dayMs + appointmentSettings.clinicStartMinutes * minute + slot * slotMs;
+  const slotStart = (dayMs, slot) =>
+    zonedInstant(timeZone, dayMs, appointmentSettings.clinicStartMinutes + slot * appointmentSettings.durationMinutes);
   const isWorkday = (dayMs) => new Date(dayMs).getUTCDay() !== 0;
   const slotIndexes = Array.from({ length: slotsPerDay }, (_, index) => index);
 

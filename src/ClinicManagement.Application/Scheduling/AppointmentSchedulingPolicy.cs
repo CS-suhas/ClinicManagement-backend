@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Common;
 using ClinicManagement.Application.Common.Settings;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Domain.Exceptions;
@@ -10,12 +11,14 @@ public sealed class AppointmentSchedulingPolicy(
 {
     public void EnsureWithinClinicHours(DateTimeOffset appointmentDateTime)
     {
-        var appointmentEnd = appointmentDateTime.AddMinutes(clinicSettings.DefaultAppointmentDurationMinutes);
-        var appointmentStartTime = TimeOnly.FromDateTime(appointmentDateTime.DateTime);
-        var appointmentEndTime = TimeOnly.FromDateTime(appointmentEnd.DateTime);
+        var zone = clinicSettings.TimeZone;
+        var localStart = zone.ToLocal(appointmentDateTime);
+        var localEnd = zone.ToLocal(appointmentDateTime.AddMinutes(clinicSettings.DefaultAppointmentDurationMinutes));
+        var appointmentStartTime = TimeOnly.FromDateTime(localStart.DateTime);
+        var appointmentEndTime = TimeOnly.FromDateTime(localEnd.DateTime);
 
         if (appointmentStartTime < clinicSettings.DefaultClinicStartTime
-            || appointmentEnd.Date != appointmentDateTime.Date
+            || localEnd.Date != localStart.Date
             || appointmentEndTime > clinicSettings.DefaultClinicEndTime)
         {
             throw new AppointmentOutsideClinicHoursException(

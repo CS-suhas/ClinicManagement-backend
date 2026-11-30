@@ -1,3 +1,5 @@
+using ClinicManagement.Application.Common;
+
 namespace ClinicManagement.Application.Services;
 
 internal static class BookingSlotFinder
@@ -6,6 +8,7 @@ internal static class BookingSlotFinder
         DateTimeOffset now,
         DateOnly firstDay,
         int dayCount,
+        TimeZoneInfo clinicTimeZone,
         TimeOnly clinicStart,
         TimeOnly clinicEnd,
         TimeSpan duration,
@@ -14,8 +17,8 @@ internal static class BookingSlotFinder
         for (var dayOffset = 0; dayOffset < dayCount; dayOffset++)
         {
             var day = firstDay.AddDays(dayOffset);
-            var opening = new DateTimeOffset(day.ToDateTime(clinicStart), TimeSpan.Zero);
-            var closing = new DateTimeOffset(day.ToDateTime(clinicEnd), TimeSpan.Zero);
+            var opening = clinicTimeZone.At(day, clinicStart);
+            var closing = clinicTimeZone.At(day, clinicEnd);
 
             for (var start = opening; start + duration <= closing; start += duration)
             {

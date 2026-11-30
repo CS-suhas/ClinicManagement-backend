@@ -1,4 +1,5 @@
 using ClinicManagement.Application.Common.Exceptions;
+using ClinicManagement.Application.Common.Settings;
 using ClinicManagement.Application.Services;
 using ClinicManagement.Domain.Entities;
 using static ClinicManagement.Application.Tests.ClinicTestDoubles;
@@ -74,6 +75,24 @@ public class ClinicSummaryServiceTests
     }
 
     [Fact]
+    public async Task GetClinicSummaryAsync_UsesTheClinicTimeZoneDayForTodayAppointments()
+    {
+        var clinic = Clinic.Create(Guid.NewGuid(), "Riverside", "1 River Road", "555-0100");
+        var status = new FakeStatusRepository();
+        var service = CreateService(
+            new FakeClinicRepository { ExistingClinic = clinic },
+            statusRepository: status,
+            now: new DateTimeOffset(2030, 1, 2, 23, 30, 0, TimeSpan.Zero),
+            settings: new ClinicManagementSettings { ClinicTimeZone = "Asia/Colombo" });
+
+        await service.GetClinicSummaryAsync(clinic.Id);
+
+        var colombo = TimeSpan.FromHours(5.5);
+        Assert.Equal(new DateTimeOffset(2030, 1, 3, 0, 0, 0, colombo), status.ClinicCountsRequest?.TodayStart);
+        Assert.Equal(new DateTimeOffset(2030, 1, 4, 0, 0, 0, colombo), status.ClinicCountsRequest?.TodayEnd);
+    }
+
+    [Fact]
     public async Task GetClinicSummaryAsync_ReturnsEmptyListsForClinicWithoutVerifiedProviders()
     {
         var clinic = Clinic.Create(Guid.NewGuid(), "Riverside", "1 River Road", "555-0100");
@@ -91,12 +110,14 @@ public class ClinicSummaryServiceTests
         FakeProviderRepository? providerRepository = null,
         TestCurrentUser? currentUser = null,
         FakeStatusRepository? statusRepository = null,
-        DateTimeOffset? now = null) =>
+        DateTimeOffset? now = null,
+        ClinicManagementSettings? settings = null) =>
         new(
             clinicRepository,
             providerRepository ?? new FakeProviderRepository(),
             statusRepository ?? new FakeStatusRepository(),
             currentUser ?? new TestCurrentUser { Roles = ["admin"] },
+            settings ?? new ClinicManagementSettings(),
             new FixedTimeProvider(now ?? DefaultNow));
 
     private static readonly DateTimeOffset DefaultNow = new(2030, 1, 2, 9, 0, 0, TimeSpan.Zero);

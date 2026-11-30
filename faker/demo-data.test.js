@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { defaultClinicTimeZone, zoneOffsetMs } from "./clinic-time.js";
 import { appointmentSettings, appointmentStatuses, createSeedData } from "./fake-data.js";
 import { createDemoActivity, demoIdPrefixes } from "./demo-data.js";
 
 const now = new Date(process.env.SEED_TEST_NOW ?? "2026-11-23T10:30:00Z");
 const nowMs = now.getTime();
 const minute = 60_000;
+// Wall-clock time in the clinic's zone, read with the getUTC* methods.
+const local = (value) => {
+  const instant = new Date(value).getTime();
+  return new Date(instant + zoneOffsetMs(defaultClinicTimeZone, instant));
+};
+const localDate = (value) => local(value).toISOString().slice(0, 10);
 const seeded = createSeedData({ patientCount: 600, now });
 
 const patient = { Id: "d3300000-0000-4000-8000-000000000011", DateOfBirth: "1990-01-15" };
@@ -35,10 +42,10 @@ test("gives the demo patient allergies and every appointment status", () => {
 });
 
 test("gives the demo doctor history, today and a request queue", () => {
-  const today = now.toISOString().slice(0, 10);
+  const today = localDate(now);
   assert.ok(doctorRows.filter((a) => ms(a.AppointmentDateTime) < nowMs).length >= 80);
-  const todayCount = doctorRows.filter((a) => a.AppointmentDateTime.startsWith(today)).length;
-  assert.ok(now.getUTCDay() === 0 ? todayCount === 0 : todayCount >= 5, `today: ${todayCount}`);
+  const todayCount = doctorRows.filter((a) => localDate(a.AppointmentDateTime) === today).length;
+  assert.ok(local(now).getUTCDay() === 0 ? todayCount === 0 : todayCount >= 5, `today: ${todayCount}`);
   assert.ok(doctorRows.filter((a) => a.Status === "REQUESTED").length >= 5);
   assert.ok(new Set(doctorRows.map((a) => a.PatientId)).size >= 20);
 });
@@ -53,16 +60,16 @@ test("uses demo Id prefixes and valid GUIDs", () => {
 test("books on the clinic grid without double-booking", () => {
   const slot = appointmentSettings.durationMinutes * minute;
   const providerSlots = new Set(inputs.booked.map((a) => `${a.ProviderId}|${ms(a.AppointmentDateTime)}`));
-  const patientDays = new Set(inputs.booked.map((a) => `${a.PatientId}|${a.AppointmentDateTime.slice(0, 10)}`));
+  const patientDays = new Set(inputs.booked.map((a) => `${a.PatientId}|${localDate(a.AppointmentDateTime)}`));
   for (const row of data.appointments) {
-    const start = new Date(row.AppointmentDateTime);
+    const start = local(row.AppointmentDateTime);
     const minutes = start.getUTCHours() * 60 + start.getUTCMinutes();
     assert.notEqual(start.getUTCDay(), 0, "no Sundays");
     assert.ok(minutes >= appointmentSettings.clinicStartMinutes && minutes + slot / minute <= appointmentSettings.clinicEndMinutes);
     assert.equal((minutes - appointmentSettings.clinicStartMinutes) % appointmentSettings.durationMinutes, 0);
 
-    const slotKey = `${row.ProviderId}|${start.getTime()}`;
-    const dayKey = `${row.PatientId}|${row.AppointmentDateTime.slice(0, 10)}`;
+    const slotKey = `${row.ProviderId}|${ms(row.AppointmentDateTime)}`;
+    const dayKey = `${row.PatientId}|${localDate(row.AppointmentDateTime)}`;
     assert.ok(!providerSlots.has(slotKey), `provider double-booked: ${slotKey}`);
     assert.ok(!patientDays.has(dayKey), `patient booked twice in a day: ${dayKey}`);
     providerSlots.add(slotKey);

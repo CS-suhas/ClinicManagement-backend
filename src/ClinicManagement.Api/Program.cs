@@ -20,6 +20,9 @@ builder.Services
     .Validate(
         settings => settings.DefaultClinicEndTime > settings.DefaultClinicStartTime,
         "Default clinic end time must be after its start time.")
+    .Validate(
+        settings => TimeZoneInfo.TryFindSystemTimeZoneById(settings.ClinicTimeZone, out _),
+        "Clinic time zone must be a known IANA time zone id.")
     .ValidateOnStart();
 builder.Services.AddSingleton(
     serviceProvider => serviceProvider.GetRequiredService<IOptions<ClinicManagementSettings>>().Value);

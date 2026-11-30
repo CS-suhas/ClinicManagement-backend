@@ -51,7 +51,7 @@ numbers and fees (LKR) follow the app's Sri Lankan context; emails use the reser
 | AllergyTypes | 22 | Common drug, food, contact, environmental and insect allergies. Existing types with the same name (case-insensitive) are reused. |
 | Patients | top-up to 600 | Ages from infants to 90s (about 20% children); 10% registered in the last two months. |
 | PatientAllergies | ~320 | About 38% of patients have one or more; severity and notes depend on the allergen. |
-| Appointments | ~5,000 | From 10 weeks ago to 5 weeks ahead, Monday to Saturday, on the 20-minute slot grid between 08:00 and 16:00 UTC (the API's `ClinicManagementSettings`). |
+| Appointments | ~5,000 | From 10 weeks ago to 5 weeks ahead, Monday to Saturday, on the 20-minute slot grid between 08:00 and 16:00 in the clinic time zone (`CLINIC_TIME_ZONE`, default `Asia/Colombo`, matching the API's `ClinicManagementSettings`). |
 
 Appointment rules:
 

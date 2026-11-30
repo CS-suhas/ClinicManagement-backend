@@ -1,4 +1,5 @@
 using ClinicManagement.Application.Common;
+using ClinicManagement.Application.Common.Settings;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Mapping;
 using ClinicManagement.Application.Models;
@@ -12,6 +13,7 @@ public class ClinicSummaryService(
     IProviderReader providerReader,
     IStatusRepository statusRepository,
     ICurrentUser currentUser,
+    ClinicManagementSettings clinicSettings,
     TimeProvider timeProvider) : IClinicSummaryService
 {
     private const int TopSpecialtyCount = 3;
@@ -30,11 +32,12 @@ public class ClinicSummaryService(
             .ThenBy(provider => provider.FirstName, StringComparer.Ordinal)
             .ToList();
 
-        var todayStart = new DateTimeOffset(timeProvider.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+        var zone = clinicSettings.TimeZone;
+        var today = zone.Today(timeProvider.GetUtcNow());
         var todayCounts = await statusRepository.GetClinicCountsAsync(
             [clinicId],
-            todayStart,
-            todayStart.AddDays(1));
+            zone.StartOfDay(today),
+            zone.StartOfDay(today.AddDays(1)));
 
         var topSpecialties = verifiedProviders
             .GroupBy(provider => provider.Specialty, StringComparer.Ordinal)

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { defaultClinicTimeZone, zoneOffsetMs } from "./clinic-time.js";
 import {
   activeAppointmentStatuses,
   allergySeverities,
@@ -15,9 +16,15 @@ import {
 
 const now = new Date(process.env.SEED_TEST_NOW ?? "2026-11-23T10:30:00Z");
 const seed = process.env.SEED_TEST_SEED === undefined ? undefined : Number(process.env.SEED_TEST_SEED);
-const today = now.toISOString().slice(0, 10);
 const nowMs = now.getTime();
 const minute = 60_000;
+// Wall-clock time in the clinic's zone, read with the getUTC* methods.
+const local = (value) => {
+  const instant = new Date(value).getTime();
+  return new Date(instant + zoneOffsetMs(defaultClinicTimeZone, instant));
+};
+const localDate = (value) => local(value).toISOString().slice(0, 10);
+const today = localDate(now);
 const data = createSeedData({ patientCount: 600, now, seed });
 
 const columnLengths = {
@@ -155,10 +162,17 @@ test("every provider belongs to a clinic", () => {
   }
 });
 
+test("clinic hours are in the clinic time zone (Asia/Colombo, UTC+05:30)", () => {
+  const starts = data.appointments.map((row) => new Date(row.AppointmentDateTime));
+  assert.ok(starts.every((start) => start.getUTCMinutes() % 20 === 10), "slots start at :10, :30 or :50 UTC");
+  assert.ok(starts.some((start) => start.getUTCHours() === 2 && start.getUTCMinutes() === 30), "08:00 local is 02:30Z");
+  assert.ok(starts.every((start) => start.getUTCHours() >= 2 && start.getUTCHours() < 11), "no slot after 16:00 local");
+});
+
 test("appointments are inside clinic hours on the slot grid", () => {
   const { durationMinutes, clinicStartMinutes, clinicEndMinutes } = appointmentSettings;
   for (const appointment of data.appointments) {
-    const start = new Date(appointment.AppointmentDateTime);
+    const start = local(appointment.AppointmentDateTime);
     const startMinutes = start.getUTCHours() * 60 + start.getUTCMinutes();
     assert.equal(start.getUTCSeconds(), 0);
     assert.ok(startMinutes >= clinicStartMinutes, appointment.AppointmentDateTime);
@@ -220,7 +234,7 @@ test("appointment statuses and timestamps respect the transitions", () => {
     }
   }
   assert.ok(data.appointments.some((row) => ms(row.AppointmentDateTime) < nowMs));
-  assert.ok(data.appointments.some((row) => row.AppointmentDateTime.startsWith(today)) || now.getUTCDay() === 0, "today has appointments");
+  assert.ok(data.appointments.some((row) => localDate(row.AppointmentDateTime) === today) || local(now).getUTCDay() === 0, "today has appointments");
 });
 
 test("patients have plausible birthdates", () => {

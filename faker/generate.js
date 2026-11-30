@@ -1,4 +1,5 @@
 import { asObjects, countBy, inTransaction, insertAll, tables } from "./db.js";
+import { defaultClinicTimeZone } from "./clinic-time.js";
 import { createSeedData, defaultSeed, seedClinicId, seedClinicName } from "./fake-data.js";
 
 const targetPatientCount = 600;
@@ -54,6 +55,7 @@ await inTransaction(async (connection) => {
     existingPatients: existing.patients,
     existingAllergyTypes: existing.allergyTypes,
     existingEmails: existing.emails,
+    timeZone: process.env.CLINIC_TIME_ZONE ?? defaultClinicTimeZone,
   });
 
   await insertAll(connection, data);

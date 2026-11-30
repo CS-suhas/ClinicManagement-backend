@@ -28,11 +28,11 @@ public class ProviderAvailabilityService(
         if (provider is null || !provider.IsAcceptingAppointments)
             throw new ResourceNotFoundException("Provider", providerId);
 
-        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var zone = clinicSettings.TimeZone;
         var busyStartTimes = await scheduleLookup.GetActiveStartTimesInRangeAsync(
             providerId,
-            dayStart,
-            dayStart.AddDays(1));
+            zone.StartOfDay(day),
+            zone.StartOfDay(day.AddDays(1)));
 
         return new ProviderBusySlotsResponse(
             providerId,
@@ -49,19 +49,23 @@ public class ProviderAvailabilityService(
         if (provider is null || !provider.IsAcceptingAppointments || provider.Clinic is null)
             throw new ResourceNotFoundException("Provider", providerId);
 
+        var zone = clinicSettings.TimeZone;
         var now = timeProvider.GetUtcNow();
-        var todayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        var today = zone.Today(now);
+        var todayStart = zone.StartOfDay(today);
+        var tomorrowStart = zone.StartOfDay(today.AddDays(1));
         var duration = TimeSpan.FromMinutes(clinicSettings.DefaultAppointmentDurationMinutes);
 
         var busyStarts = await scheduleLookup.GetActiveStartTimesInRangeAsync(
             providerId,
             todayStart - duration,
-            todayStart.AddDays(NextAvailableSearchDays) + duration);
+            zone.StartOfDay(today.AddDays(NextAvailableSearchDays)) + duration);
 
         var nextAvailableStart = BookingSlotFinder.FindFirstAvailableStart(
             now,
-            DateOnly.FromDateTime(todayStart.UtcDateTime),
+            today,
             NextAvailableSearchDays,
+            zone,
             clinicSettings.DefaultClinicStartTime,
             clinicSettings.DefaultClinicEndTime,
             duration,
@@ -70,7 +74,7 @@ public class ProviderAvailabilityService(
         var todayAppointments = await appointmentQueries.GetProviderAppointmentsInRangeAsync(
             providerId,
             todayStart,
-            todayStart.AddDays(1),
+            tomorrowStart,
             includeInactive: false);
 
         return new ProviderSummaryResponse(
