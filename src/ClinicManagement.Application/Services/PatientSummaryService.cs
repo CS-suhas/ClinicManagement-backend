@@ -9,7 +9,8 @@ using ClinicManagement.Domain.Enums;
 namespace ClinicManagement.Application.Services;
 
 public class PatientSummaryService(
-    IPatientRepository patientRepository,
+    IPatientReader patientReader,
+    IPatientAllergyRepository patientAllergyRepository,
     IAppointmentRepository appointmentRepository,
     ICurrentUser currentUser,
     IPatientAccessPolicy accessPolicy,
@@ -25,7 +26,7 @@ public class PatientSummaryService(
         var appointments = (await appointmentRepository.GetAppointmentsByPatientIdAsync(patientId)).ToList();
         var scope = await accessPolicy.ResolveSummaryScopeAsync(patientId, appointments);
 
-        var patient = await patientRepository.GetRequiredPatientAsync(patientId);
+        var patient = await patientReader.GetRequiredPatientAsync(patientId);
 
         var visible = appointments.Where(scope.Includes).ToList();
         var now = timeProvider.GetUtcNow();
@@ -50,7 +51,7 @@ public class PatientSummaryService(
             .Select(ToVisitResponse)
             .ToList();
 
-        var allergies = (await patientRepository.GetAllergiesByPatientIdAsync(patientId))
+        var allergies = (await patientAllergyRepository.GetAllergiesByPatientIdAsync(patientId))
             .Select(allergy => new PatientSummaryAllergy(
                 allergy.AllergyId,
                 allergy.AllergyType.Name,

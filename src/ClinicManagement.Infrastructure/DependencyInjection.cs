@@ -18,7 +18,10 @@ public static class DependencyInjection
 
         OracleDapperTypeHandlers.Register();
         services.AddSingleton<IDbConnectionFactory>(new OracleConnectionFactory(connectionString));
-        services.AddScoped<IPatientRepository, PatientRepository>();
+        services.AddScoped<PatientRepository>();
+        services.AddScoped<IPatientReader>(sp => sp.GetRequiredService<PatientRepository>());
+        services.AddScoped<IPatientWriter>(sp => sp.GetRequiredService<PatientRepository>());
+        services.AddScoped<IPatientAllergyRepository>(sp => sp.GetRequiredService<PatientRepository>());
         services.AddScoped<IClinicRepository, ClinicRepository>();
         services.AddScoped<IProviderRepository, ProviderRepository>();
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();

@@ -9,7 +9,8 @@ using ClinicManagement.Domain.Exceptions;
 namespace ClinicManagement.Application.Services;
 
 public class PatientService(
-    IPatientRepository patientRepository,
+    IPatientReader patientReader,
+    IPatientWriter patientWriter,
     IAppointmentRepository appointmentRepository,
     IPatientAccessPolicy accessPolicy) : IPatientService
 {
@@ -18,22 +19,22 @@ public class PatientService(
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
 
-        var patient = await patientRepository.GetRequiredPatientAsync(patientId);
+        var patient = await patientReader.GetRequiredPatientAsync(patientId);
         return patient.ToResponse();
     }
 
     public async Task<List<PatientListItemResponse>> GetAllPatientsAsync()
     {
-        var patients = (await patientRepository.GetAllPatientsAsync()).ToList();
-        var summaries = await patientRepository.GetAllergySummariesAsync(null);
+        var patients = (await patientReader.GetAllPatientsAsync()).ToList();
+        var summaries = await patientReader.GetAllergySummariesAsync(null);
         return patients.Select(patient => patient.ToListItem(summaries)).ToList();
     }
 
     public async Task<PagedResponse<PatientListItemResponse>> SearchPatientsAsync(PageQuery query)
     {
         var offset = query.GetOffset();
-        var (items, totalCount) = await patientRepository.SearchPatientsAsync(query, offset);
-        var summaries = await patientRepository.GetAllergySummariesAsync(items.Select(item => item.Id).ToArray());
+        var (items, totalCount) = await patientReader.SearchPatientsAsync(query, offset);
+        var summaries = await patientReader.GetAllergySummariesAsync(items.Select(item => item.Id).ToArray());
         return new PagedResponse<PatientListItemResponse>(
             items.Select(item => item.ToListItem(summaries)).ToArray(),
             totalCount,
@@ -46,7 +47,7 @@ public class PatientService(
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
 
-        await patientRepository.GetRequiredPatientAsync(patientId);
+        await patientReader.GetRequiredPatientAsync(patientId);
 
         var appointments = await appointmentRepository.GetAppointmentsByPatientIdAsync(patientId);
         return appointments.Select(appointment => appointment.ToResponse()).ToList();
@@ -58,7 +59,7 @@ public class PatientService(
 
         var newPatient = patient.ToEntity();
 
-        await patientRepository.AddPatientAsync(newPatient);
+        await patientWriter.AddPatientAsync(newPatient);
         return newPatient.Id;
     }
 
@@ -67,10 +68,10 @@ public class PatientService(
         ValidateRequest(request);
         await accessPolicy.EnsureCanEditAsync(request.Id);
 
-        var patient = await patientRepository.GetRequiredPatientAsync(request.Id);
+        var patient = await patientReader.GetRequiredPatientAsync(request.Id);
 
         request.ApplyTo(patient);
-        await patientRepository.UpdatePatientAsync(patient);
+        await patientWriter.UpdatePatientAsync(patient);
         return patient.Id;
     }
 
@@ -78,14 +79,14 @@ public class PatientService(
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
 
-        var patient = await patientRepository.GetRequiredPatientAsync(patientId);
+        var patient = await patientReader.GetRequiredPatientAsync(patientId);
 
-        if (await patientRepository.HasDependentRecordsAsync(patientId))
+        if (await patientWriter.HasDependentRecordsAsync(patientId))
         {
             throw new PatientHasRecordsException(patientId);
         }
 
-        await patientRepository.DeletePatientAsync(patient.Id);
+        await patientWriter.DeletePatientAsync(patient.Id);
         return patientId;
     }
 

@@ -74,7 +74,8 @@ internal static class InMemoryAppointmentListItems
     }
 }
 
-internal sealed class InMemoryPatientRepository(InMemoryStore store) : IPatientRepository
+internal sealed class InMemoryPatientRepository(InMemoryStore store)
+    : IPatientReader, IPatientWriter, IPatientAllergyRepository
 {
     public Task<Patient?> GetPatientByIdAsync(Guid patientId) =>
         Task.FromResult(store.Patients.FirstOrDefault(patient => patient.Id == patientId));

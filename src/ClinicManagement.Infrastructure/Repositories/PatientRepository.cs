@@ -7,7 +7,8 @@ using ClinicManagement.Domain.Enums;
 
 namespace ClinicManagement.Infrastructure.Repositories;
 
-public class PatientRepository(IDbConnectionFactory connectionFactory) : IPatientRepository
+public class PatientRepository(IDbConnectionFactory connectionFactory)
+    : IPatientReader, IPatientWriter, IPatientAllergyRepository
 {
     public async Task<Patient?> GetPatientByIdAsync(Guid patientId)
     {

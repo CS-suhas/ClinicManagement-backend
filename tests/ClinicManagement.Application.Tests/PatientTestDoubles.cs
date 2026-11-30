@@ -16,7 +16,7 @@ internal static class PatientTestDoubles
 
     internal static readonly TestCurrentUser Admin = new() { Roles = ["admin"] };
 
-    internal sealed class FakePatientRepository : IPatientRepository
+    internal sealed class FakePatientRepository : IPatientReader, IPatientWriter
     {
         public Task<IReadOnlyDictionary<Guid, PatientAllergySummary>> GetAllergySummariesAsync(
             IReadOnlyCollection<Guid>? patientIds) => throw new NotSupportedException();
@@ -28,7 +28,6 @@ internal static class PatientTestDoubles
         public bool HasDependentRecords { get; init; }
         public Guid? DeletedPatientId { get; private set; }
         public int PatientLookupCount { get; private set; }
-        public List<PatientAllergy> PatientAllergies { get; } = [];
 
         public Task<Patient?> GetPatientByIdAsync(Guid patientId)
         {
@@ -54,10 +53,16 @@ internal static class PatientTestDoubles
         }
         public Task<bool> PatientExistsAsync(Guid patientId) => Task.FromResult(false);
         public Task<bool> HasDependentRecordsAsync(Guid patientId) => Task.FromResult(HasDependentRecords);
-        public Task<IEnumerable<PatientAllergy>> GetAllergiesByPatientIdAsync(Guid patientId) =>
-            Task.FromResult<IEnumerable<PatientAllergy>>(PatientAllergies);
         public Task<(IReadOnlyList<Patient> Items, int TotalCount)> SearchPatientsAsync(PageQuery query, int offset) =>
             throw new NotSupportedException();
+    }
+
+    internal sealed class FakePatientAllergyRepository : IPatientAllergyRepository
+    {
+        public List<PatientAllergy> PatientAllergies { get; } = [];
+
+        public Task<IEnumerable<PatientAllergy>> GetAllergiesByPatientIdAsync(Guid patientId) =>
+            Task.FromResult<IEnumerable<PatientAllergy>>(PatientAllergies);
         public Task<(IReadOnlyList<PatientAllergy> Items, int TotalCount)> SearchPatientAllergiesAsync(
             Guid patientId,
             PageQuery query,

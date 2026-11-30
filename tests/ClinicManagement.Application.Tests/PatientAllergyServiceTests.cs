@@ -22,14 +22,15 @@ public class PatientAllergyServiceTests
             "555-0100");
         var allergyType = AllergyType.Create(Guid.NewGuid(), "Peanuts");
         var repository = new FakePatientRepository { ExistingPatient = patient };
-        repository.PatientAllergies.Add(
+        var allergies = new FakePatientAllergyRepository();
+        allergies.PatientAllergies.Add(
             PatientAllergy.Create(
                 Guid.NewGuid(),
                 patient,
                 allergyType,
                 AllergySeverity.SEVERE,
                 "Carries an epinephrine auto-injector"));
-        var service = CreateService(repository);
+        var service = CreateService(repository, allergies);
 
         var result = await service.GetPatientAllergiesAsync(patient.Id);
 
@@ -78,6 +79,13 @@ public class PatientAllergyServiceTests
         Assert.Equal(0, repository.PatientLookupCount);
     }
 
-    private static PatientAllergyService CreateService(FakePatientRepository repository, TestCurrentUser? currentUser = null) =>
-        new(repository, new FakeAllergyTypeRepository(), new PatientAccessPolicy(currentUser ?? Admin));
+    private static PatientAllergyService CreateService(
+        FakePatientRepository repository,
+        FakePatientAllergyRepository? allergies = null,
+        TestCurrentUser? currentUser = null) =>
+        new(
+            repository,
+            allergies ?? new FakePatientAllergyRepository(),
+            new FakeAllergyTypeRepository(),
+            new PatientAccessPolicy(currentUser ?? Admin));
 }

@@ -8,7 +8,7 @@ using ClinicManagement.Domain.Exceptions;
 namespace ClinicManagement.Application.Services;
 
 public class MeService(
-    IPatientRepository patientRepository,
+    IPatientWriter patientWriter,
     ICurrentUser currentUser) : IMeService
 {
     public async Task<MeResponse> GetCurrentUserAsync()
@@ -39,7 +39,7 @@ public class MeService(
         var patient = (request with { Id = Guid.NewGuid() }).ToEntity();
         patient.AssignUser(userId);
 
-        await patientRepository.AddPatientAsync(patient);
+        await patientWriter.AddPatientAsync(patient);
         return patient.Id;
     }
 }

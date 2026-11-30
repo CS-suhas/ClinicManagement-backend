@@ -10,7 +10,8 @@ using ClinicManagement.Domain.Exceptions;
 namespace ClinicManagement.Application.Services;
 
 public class PatientAllergyService(
-    IPatientRepository patientRepository,
+    IPatientReader patientReader,
+    IPatientAllergyRepository patientAllergyRepository,
     IAllergyTypeRepository allergyTypeRepository,
     IPatientAccessPolicy accessPolicy) : IPatientAllergyService
 {
@@ -19,9 +20,9 @@ public class PatientAllergyService(
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
 
-        await patientRepository.GetRequiredPatientAsync(patientId);
+        await patientReader.GetRequiredPatientAsync(patientId);
 
-        var allergies = await patientRepository.GetAllergiesByPatientIdAsync(patientId);
+        var allergies = await patientAllergyRepository.GetAllergiesByPatientIdAsync(patientId);
         return allergies.Select(allergy => allergy.ToResponse());
     }
 
@@ -31,10 +32,10 @@ public class PatientAllergyService(
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
-        await patientRepository.GetRequiredPatientAsync(patientId);
+        await patientReader.GetRequiredPatientAsync(patientId);
 
         var offset = query.GetOffset();
-        var (items, totalCount) = await patientRepository.SearchPatientAllergiesAsync(patientId, query, offset);
+        var (items, totalCount) = await patientAllergyRepository.SearchPatientAllergiesAsync(patientId, query, offset);
         return new PagedResponse<PatientAllergyResponse>(
             items.Select(item => item.ToResponse()).ToArray(),
             totalCount,
@@ -49,12 +50,12 @@ public class PatientAllergyService(
     {
         RequestValidator.EnsureGuid(patientId, nameof(patientId), "Patient ID");
         await accessPolicy.EnsureCanReadAsync(patientId);
-        await patientRepository.GetRequiredPatientAsync(patientId);
+        await patientReader.GetRequiredPatientAsync(patientId);
         if (selectedAllergyId.HasValue)
             RequestValidator.EnsureGuid(selectedAllergyId.Value, nameof(selectedAllergyId), "Allergy type ID");
 
         var offset = query.GetOffset();
-        var (items, totalCount) = await patientRepository.GetSelectableAllergyTypesAsync(
+        var (items, totalCount) = await patientAllergyRepository.GetSelectableAllergyTypesAsync(
             patientId,
             selectedAllergyId,
             query,
@@ -73,7 +74,7 @@ public class PatientAllergyService(
         RequestValidator.EnsureGuid(request.AllergyId, nameof(request.AllergyId), "Allergy type ID");
         await accessPolicy.EnsureCanEditAsync(patientId);
 
-        await patientRepository.GetRequiredPatientAsync(patientId);
+        await patientReader.GetRequiredPatientAsync(patientId);
         _ = await allergyTypeRepository.GetAllergyTypeByIdAsync(request.AllergyId)
             ?? throw new ResourceNotFoundException("Allergy type", request.AllergyId);
 
@@ -83,7 +84,7 @@ public class PatientAllergyService(
             throw new DomainValidationException("Allergy severity is invalid.", nameof(request.Severity));
         }
 
-        return await patientRepository.UpsertPatientAllergyAsync(
+        return await patientAllergyRepository.UpsertPatientAllergyAsync(
             patientId,
             request.AllergyId,
             severity,
@@ -96,8 +97,8 @@ public class PatientAllergyService(
         RequestValidator.EnsureGuid(allergyId, nameof(allergyId), "Allergy type ID");
         await accessPolicy.EnsureCanEditAsync(patientId);
 
-        await patientRepository.GetRequiredPatientAsync(patientId);
-        if (await patientRepository.DeletePatientAllergyAsync(patientId, allergyId) == Guid.Empty)
+        await patientReader.GetRequiredPatientAsync(patientId);
+        if (await patientAllergyRepository.DeletePatientAllergyAsync(patientId, allergyId) == Guid.Empty)
             throw new ResourceNotFoundException("Patient allergy", allergyId);
         return allergyId;
     }

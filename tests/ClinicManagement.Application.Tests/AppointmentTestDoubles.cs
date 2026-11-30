@@ -60,7 +60,7 @@ internal static class AppointmentTestDoubles
         public override DateTimeOffset GetUtcNow() => currentTime;
     }
 
-    internal sealed class FakePatientRepository : IPatientRepository
+    internal sealed class FakePatientRepository : IPatientReader
     {
         public Task<IReadOnlyDictionary<Guid, ClinicManagement.Application.Models.PatientAllergySummary>> GetAllergySummariesAsync(
             IReadOnlyCollection<Guid>? patientIds) => throw new NotSupportedException();
@@ -77,32 +77,9 @@ internal static class AppointmentTestDoubles
         public Task<Patient?> GetPatientByIdAsync(Guid patientId) => Task.FromResult<Patient?>(null);
         public Task<IEnumerable<Patient>> GetAllPatientsAsync() =>
             Task.FromResult<IEnumerable<Patient>>(Array.Empty<Patient>());
-        public Task<Guid> AddPatientAsync(Patient patient) => Task.FromResult(patient.Id);
-        public Task<Guid> UpdatePatientAsync(Patient patient) => Task.FromResult(patient.Id);
-        public Task<Guid> DeletePatientAsync(Guid patientId) => Task.FromResult(patientId);
-        public Task<bool> HasDependentRecordsAsync(Guid patientId) => Task.FromResult(false);
-        public Task<IEnumerable<PatientAllergy>> GetAllergiesByPatientIdAsync(Guid patientId) =>
-            Task.FromResult<IEnumerable<PatientAllergy>>(Array.Empty<PatientAllergy>());
         public Task<(IReadOnlyList<Patient> Items, int TotalCount)> SearchPatientsAsync(
             ClinicManagement.Application.Models.PageQuery query,
             int offset) => throw new NotSupportedException();
-        public Task<(IReadOnlyList<PatientAllergy> Items, int TotalCount)> SearchPatientAllergiesAsync(
-            Guid patientId,
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset) => throw new NotSupportedException();
-        public Task<(IReadOnlyList<AllergyType> Items, int TotalCount)> GetSelectableAllergyTypesAsync(
-            Guid patientId,
-            Guid? selectedAllergyId,
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset) =>
-            throw new NotSupportedException();
-        public Task<Guid> UpsertPatientAllergyAsync(
-            Guid patientId,
-            Guid allergyId,
-            ClinicManagement.Domain.Enums.AllergySeverity severity,
-            string? notes) => throw new NotSupportedException();
-        public Task<Guid> DeletePatientAllergyAsync(Guid patientId, Guid allergyId) =>
-            throw new NotSupportedException();
     }
 
     internal sealed class FakeAppointmentRepository : IAppointmentRepository

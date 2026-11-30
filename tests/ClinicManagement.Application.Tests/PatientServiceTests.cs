@@ -130,8 +130,10 @@ public class PatientServiceTests
             CurrentTime);
         var appointmentRepository = new FakeAppointmentRepository();
         appointmentRepository.Appointments.Add(appointment);
+        var patientRepository = new FakePatientRepository { ExistingPatient = patient };
         var service = new PatientService(
-            new FakePatientRepository { ExistingPatient = patient },
+            patientRepository,
+            patientRepository,
             appointmentRepository,
             new PatientAccessPolicy(Admin));
 
@@ -196,6 +198,6 @@ public class PatientServiceTests
     private static PatientService CreateService(FakePatientRepository repository, TestCurrentUser? currentUser = null)
     {
         var user = currentUser ?? Admin;
-        return new(repository, new FakeAppointmentRepository(), new PatientAccessPolicy(user));
+        return new(repository, repository, new FakeAppointmentRepository(), new PatientAccessPolicy(user));
     }
 }

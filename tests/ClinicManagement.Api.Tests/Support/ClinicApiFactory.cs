@@ -60,7 +60,9 @@ public sealed class ClinicApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IPatientRepository>();
+            services.RemoveAll<IPatientReader>();
+            services.RemoveAll<IPatientWriter>();
+            services.RemoveAll<IPatientAllergyRepository>();
             services.RemoveAll<IProviderRepository>();
             services.RemoveAll<IClinicRepository>();
             services.RemoveAll<IAppointmentRepository>();
@@ -71,7 +73,10 @@ public sealed class ClinicApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IStatusRepository>();
             services.RemoveAll<ISearchRepository>();
 
-            services.AddSingleton<IPatientRepository>(new InMemoryPatientRepository(Store));
+            var patients = new InMemoryPatientRepository(Store);
+            services.AddSingleton<IPatientReader>(patients);
+            services.AddSingleton<IPatientWriter>(patients);
+            services.AddSingleton<IPatientAllergyRepository>(patients);
             services.AddSingleton<IProviderRepository>(new InMemoryProviderRepository(Store));
             services.AddSingleton<IClinicRepository>(new InMemoryClinicRepository(Store));
             services.AddSingleton<IAppointmentRepository>(new InMemoryAppointmentRepository(Store));

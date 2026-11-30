@@ -13,7 +13,7 @@ namespace ClinicManagement.Application.Services;
 
 public class AppointmentService(
     IAppointmentRepository appointmentRepository,
-    IPatientRepository patientRepository,
+    IPatientReader patientReader,
     IClinicRepository clinicRepository,
     IProviderRepository providerRepository,
     IAppointmentAccessPolicy accessPolicy,
@@ -28,7 +28,7 @@ public class AppointmentService(
         ValidateRequest(request, currentTime);
         schedulingPolicy.EnsureWithinClinicHours(request.AppointmentDateTime);
 
-        var patientExists = await patientRepository.PatientExistsAsync(request.PatientId);
+        var patientExists = await patientReader.PatientExistsAsync(request.PatientId);
 
         if (!patientExists)
         {

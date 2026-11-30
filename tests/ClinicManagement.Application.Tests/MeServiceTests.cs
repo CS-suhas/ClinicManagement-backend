@@ -114,11 +114,8 @@ public class MeServiceTests
 
     private static readonly Guid UserId = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
 
-    private sealed class FakePatientRepository : IPatientRepository
+    private sealed class FakePatientRepository : IPatientWriter
     {
-        public Task<IReadOnlyDictionary<Guid, PatientAllergySummary>> GetAllergySummariesAsync(
-            IReadOnlyCollection<Guid>? patientIds) => throw new NotSupportedException();
-
         public Patient? AddedPatient { get; private set; }
 
         public Task<Guid> AddPatientAsync(Patient patient)
@@ -127,31 +124,8 @@ public class MeServiceTests
             return Task.FromResult(patient.Id);
         }
 
-        public Task<Patient?> GetByUserIdAsync(Guid userId) => Task.FromResult<Patient?>(null);
-        public Task<Patient?> GetPatientByIdAsync(Guid patientId) => throw new NotSupportedException();
-        public Task<IEnumerable<Patient>> GetAllPatientsAsync() => throw new NotSupportedException();
         public Task<Guid> UpdatePatientAsync(Patient patient) => throw new NotSupportedException();
         public Task<Guid> DeletePatientAsync(Guid patientId) => throw new NotSupportedException();
-        public Task<bool> PatientExistsAsync(Guid patientId) => throw new NotSupportedException();
         public Task<bool> HasDependentRecordsAsync(Guid patientId) => throw new NotSupportedException();
-        public Task<IEnumerable<PatientAllergy>> GetAllergiesByPatientIdAsync(Guid patientId) => throw new NotSupportedException();
-        public Task<(IReadOnlyList<Patient> Items, int TotalCount)> SearchPatientsAsync(
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset) => throw new NotSupportedException();
-        public Task<(IReadOnlyList<PatientAllergy> Items, int TotalCount)> SearchPatientAllergiesAsync(
-            Guid patientId,
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset) => throw new NotSupportedException();
-        public Task<(IReadOnlyList<AllergyType> Items, int TotalCount)> GetSelectableAllergyTypesAsync(
-            Guid patientId,
-            Guid? selectedAllergyId,
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset) => throw new NotSupportedException();
-        public Task<Guid> UpsertPatientAllergyAsync(
-            Guid patientId,
-            Guid allergyId,
-            AllergySeverity severity,
-            string? notes) => throw new NotSupportedException();
-        public Task<Guid> DeletePatientAllergyAsync(Guid patientId, Guid allergyId) => throw new NotSupportedException();
     }
 }
