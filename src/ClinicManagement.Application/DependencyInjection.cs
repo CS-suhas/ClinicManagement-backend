@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ClinicManagement.Application.Authorization;
+using ClinicManagement.Application.Scheduling;
 using ClinicManagement.Application.Services;
 using ClinicManagement.Application.Interfaces;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IPatientAccessPolicy, PatientAccessPolicy>();
         services.AddScoped<IClinicAccessPolicy, ClinicAccessPolicy>();
         services.AddScoped<IProviderAccessPolicy, ProviderAccessPolicy>();
+        services.AddScoped<IAppointmentSchedulingPolicy, AppointmentSchedulingPolicy>();
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IAllergyTypeService, AllergyTypeService>();

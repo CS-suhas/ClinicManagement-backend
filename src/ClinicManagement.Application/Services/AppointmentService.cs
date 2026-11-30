@@ -5,6 +5,7 @@ using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
 using ClinicManagement.Application.Common.Exceptions;
 using ClinicManagement.Application.Common.Settings;
+using ClinicManagement.Application.Scheduling;
 using ClinicManagement.Domain.Entities;
 using ClinicManagement.Domain.Exceptions;
 using ClinicManagement.Application.Models;
@@ -18,6 +19,7 @@ public class AppointmentService(
     IClinicRepository clinicRepository,
     IProviderRepository providerRepository,
     IAppointmentAccessPolicy accessPolicy,
+    IAppointmentSchedulingPolicy schedulingPolicy,
     ClinicManagementSettings clinicSettings,
     TimeProvider timeProvider) : IAppointmentService
 {
@@ -27,7 +29,7 @@ public class AppointmentService(
         request = request with { PatientId = patient.Id };
         var currentTime = timeProvider.GetUtcNow();
         ValidateRequest(request, currentTime);
-        EnsureAppointmentWithinClinicHours(request.AppointmentDateTime);
+        schedulingPolicy.EnsureWithinClinicHours(request.AppointmentDateTime);
 
         var patientExists = await patientRepository.PatientExistsAsync(request.PatientId);
 
@@ -43,7 +45,7 @@ public class AppointmentService(
             throw new ProviderNotAcceptingAppointmentsException(request.ProviderId);
         }
 
-        await EnsureNoProviderAppointmentOverlapAsync(
+        await schedulingPolicy.EnsureNoProviderOverlapAsync(
             request.ProviderId,
             request.AppointmentDateTime,
             null);
@@ -181,7 +183,7 @@ public class AppointmentService(
     {
         var currentTime = timeProvider.GetUtcNow();
         ValidateRequest(request, currentTime);
-        EnsureAppointmentWithinClinicHours(request.AppointmentDateTime);
+        schedulingPolicy.EnsureWithinClinicHours(request.AppointmentDateTime);
 
         var existingAppointment = await appointmentRepository.GetAppointmentByIdAsync(request.Id)
             ?? throw new ResourceNotFoundException("Appointment", request.Id);
@@ -189,7 +191,7 @@ public class AppointmentService(
         if (existingAppointment.AppointmentDateTime != request.AppointmentDateTime
             || existingAppointment.ProviderId != request.ProviderId)
         {
-            await EnsureNoProviderAppointmentOverlapAsync(
+            await schedulingPolicy.EnsureNoProviderOverlapAsync(
                 request.ProviderId,
                 request.AppointmentDateTime,
                 request.Id);
@@ -256,38 +258,5 @@ public class AppointmentService(
         var appointment = await GetRequiredAppointmentAsync(appointmentId);
         await accessPolicy.EnsureCanViewAsync(appointment);
         return appointment;
-    }
-
-    private void EnsureAppointmentWithinClinicHours(DateTimeOffset appointmentDateTime)
-    {
-        var appointmentEnd = appointmentDateTime.AddMinutes(clinicSettings.DefaultAppointmentDurationMinutes);
-        var appointmentStartTime = TimeOnly.FromDateTime(appointmentDateTime.DateTime);
-        var appointmentEndTime = TimeOnly.FromDateTime(appointmentEnd.DateTime);
-
-        if (appointmentStartTime < clinicSettings.DefaultClinicStartTime
-            || appointmentEnd.Date != appointmentDateTime.Date
-            || appointmentEndTime > clinicSettings.DefaultClinicEndTime)
-        {
-            throw new AppointmentOutsideClinicHoursException(
-                clinicSettings.DefaultClinicStartTime,
-                clinicSettings.DefaultClinicEndTime);
-        }
-    }
-
-    private async Task EnsureNoProviderAppointmentOverlapAsync(
-        Guid providerId,
-        DateTimeOffset requestedAppointmentDateTime,
-        Guid? excludedAppointmentId)
-    {
-        var duration = TimeSpan.FromMinutes(clinicSettings.DefaultAppointmentDurationMinutes);
-        var hasOverlap = await appointmentRepository.HasProviderAppointmentOverlapAsync(
-            providerId,
-            requestedAppointmentDateTime - duration,
-            requestedAppointmentDateTime + duration,
-            excludedAppointmentId);
-        if (hasOverlap)
-        {
-            throw new ProviderAppointmentOverlapException(providerId);
-        }
     }
 }
