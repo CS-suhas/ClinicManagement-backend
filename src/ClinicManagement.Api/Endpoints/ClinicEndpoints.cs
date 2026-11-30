@@ -42,7 +42,7 @@ public static class ClinicEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        signedIn.MapGet("/{id}/summary", async (Guid id, [FromServices] IClinicService service) =>
+        signedIn.MapGet("/{id}/summary", async (Guid id, [FromServices] IClinicSummaryService service) =>
             Results.Ok(await service.GetClinicSummaryAsync(id)))
             .WithName("GetClinicSummary")
             .WithSummary("Get a clinic summary")
@@ -113,7 +113,7 @@ public static class ClinicEndpoints
         signedIn.MapPost("/{clinicId}/admins", async (
             Guid clinicId,
             [FromBody] ClinicAdminRequest request,
-            [FromServices] IClinicService service) =>
+            [FromServices] IClinicAdminService service) =>
         {
             var id = await service.AddClinicAdminAsync(clinicId, request.IdentitySubject);
             return Results.Created($"/api/clinics/{clinicId}/admins", new CreatedResponse(id));

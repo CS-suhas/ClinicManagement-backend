@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<IProviderAvailabilityService, ProviderAvailabilityService>();
         services.AddScoped<IAllergyTypeService, AllergyTypeService>();
         services.AddScoped<IClinicService, ClinicService>();
+        services.AddScoped<IClinicSummaryService, ClinicSummaryService>();
+        services.AddScoped<IClinicAdminService, ClinicAdminService>();
         services.AddScoped<IProviderService, ProviderService>();
         services.AddScoped<IStatusService, StatusService>();
         services.AddScoped<IMeService, MeService>();

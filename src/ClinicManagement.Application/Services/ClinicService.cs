@@ -2,12 +2,9 @@ using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
-using ClinicManagement.Application.Common.Exceptions;
 using ClinicManagement.Application.Mapping;
 using ClinicManagement.Application.Models;
-using ClinicManagement.Domain.Entities;
 using ClinicManagement.Domain.Enums;
-using ClinicManagement.Domain.Exceptions;
 
 namespace ClinicManagement.Application.Services;
 
@@ -15,19 +12,13 @@ public class ClinicService(
     IClinicRepository clinicRepository,
     IProviderRepository providerRepository,
     IAppointmentRepository appointmentRepository,
-    IClinicAdminRepository clinicAdminRepository,
-    IUserRepository userRepository,
-    IStatusRepository statusRepository,
-    ICurrentUser currentUser,
-    IClinicAccessPolicy accessPolicy,
-    TimeProvider timeProvider) : IClinicService
+    IClinicAccessPolicy accessPolicy) : IClinicService
 {
     public async Task<ClinicResponse> GetClinicByIdAsync(Guid clinicId)
     {
         RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
 
-        var clinic = await clinicRepository.GetClinicByIdAsync(clinicId)
-            ?? throw new ResourceNotFoundException("Clinic", clinicId);
+        var clinic = await clinicRepository.GetRequiredClinicAsync(clinicId);
         return clinic.ToResponse();
     }
 
@@ -50,51 +41,11 @@ public class ClinicService(
             query.PageSize);
     }
 
-    public async Task<ClinicSummaryResponse> GetClinicSummaryAsync(Guid clinicId)
-    {
-        RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
-        currentUser.RequireAuthenticated();
-
-        var clinic = await clinicRepository.GetClinicByIdAsync(clinicId)
-            ?? throw new ResourceNotFoundException("Clinic", clinicId);
-
-        var verifiedProviders = (await providerRepository.GetProvidersByClinicIdAsync(clinicId))
-            .Where(provider => provider.VerificationStatus == ProviderVerificationStatus.VERIFIED)
-            .OrderBy(provider => provider.LastName, StringComparer.Ordinal)
-            .ThenBy(provider => provider.FirstName, StringComparer.Ordinal)
-            .ToList();
-
-        var todayStart = new DateTimeOffset(timeProvider.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
-        var todayCounts = await statusRepository.GetClinicCountsAsync(
-            [clinicId],
-            todayStart,
-            todayStart.AddDays(1));
-
-        var topSpecialties = verifiedProviders
-            .GroupBy(provider => provider.Specialty, StringComparer.Ordinal)
-            .OrderByDescending(group => group.Count())
-            .ThenBy(group => group.Key, StringComparer.Ordinal)
-            .Take(TopSpecialtyCount)
-            .Select(group => group.Key)
-            .ToList();
-
-        return new ClinicSummaryResponse(
-            clinic.ToResponse(),
-            verifiedProviders.Count,
-            todayCounts.TodayAppointmentCount,
-            topSpecialties,
-            verifiedProviders.Take(ProviderPreviewCount).Select(provider => provider.ToResponse()).ToList());
-    }
-
-    private const int TopSpecialtyCount = 3;
-    private const int ProviderPreviewCount = 5;
-
     public async Task<List<ProviderResponse>> GetProvidersByClinicIdAsync(Guid clinicId)
     {
         RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
 
-        _ = await clinicRepository.GetClinicByIdAsync(clinicId)
-            ?? throw new ResourceNotFoundException("Clinic", clinicId);
+        await clinicRepository.GetRequiredClinicAsync(clinicId);
 
         var providers = await providerRepository.GetProvidersByClinicIdAsync(clinicId);
         var seesApplicants = await accessPolicy.CanSeeUnverifiedProvidersAsync(clinicId);
@@ -109,8 +60,7 @@ public class ClinicService(
         RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
         await accessPolicy.EnsureCanReadAppointmentsAsync(clinicId);
 
-        _ = await clinicRepository.GetClinicByIdAsync(clinicId)
-            ?? throw new ResourceNotFoundException("Clinic", clinicId);
+        await clinicRepository.GetRequiredClinicAsync(clinicId);
 
         var appointments = await appointmentRepository.GetAppointmentsByClinicIdAsync(clinicId);
         return appointments.Select(appointment => appointment.ToResponse()).ToList();
@@ -129,11 +79,7 @@ public class ClinicService(
     {
         ValidateRequest(request);
 
-        var clinic = await clinicRepository.GetClinicByIdAsync(request.Id);
-        if (clinic == null)
-        {
-            throw new ResourceNotFoundException("Clinic", request.Id);
-        }
+        var clinic = await clinicRepository.GetRequiredClinicAsync(request.Id);
         request.ApplyTo(clinic);
         await clinicRepository.UpdateClinicAsync(clinic);
         return clinic.Id;
@@ -143,32 +89,9 @@ public class ClinicService(
     {
         RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
 
-        var clinic = await clinicRepository.GetClinicByIdAsync(clinicId);
-        if (clinic == null)
-        {
-            throw new ResourceNotFoundException("Clinic", clinicId);
-        }
+        var clinic = await clinicRepository.GetRequiredClinicAsync(clinicId);
         await clinicRepository.DeleteClinicAsync(clinic.Id);
         return clinicId;
-    }
-
-    public async Task<Guid> AddClinicAdminAsync(Guid clinicId, string identitySubject)
-    {
-        RequestValidator.EnsureGuid(clinicId, nameof(clinicId), "Clinic ID");
-
-        _ = await clinicRepository.GetClinicByIdAsync(clinicId)
-            ?? throw new ResourceNotFoundException("Clinic", clinicId);
-
-        RequestValidator.EnsureText(identitySubject, nameof(identitySubject), "Identity subject");
-
-        var user = await userRepository.GetOrCreateAsync(identitySubject.Trim());
-        if (await clinicAdminRepository.IsAdminOfClinicAsync(user.Id, clinicId))
-            throw new ClinicAdminAlreadyAssignedException(user.IdentitySubject, clinicId);
-
-        var clinicAdmin = ClinicAdmin.Create(Guid.NewGuid(), clinicId, user.Id);
-
-        await clinicAdminRepository.AddAsync(clinicAdmin);
-        return clinicAdmin.Id;
     }
 
     private static void ValidateRequest(ClinicRequest request)
