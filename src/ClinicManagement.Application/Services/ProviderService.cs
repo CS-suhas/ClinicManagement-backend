@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Interfaces;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common;
@@ -15,6 +16,7 @@ public class ProviderService(
     IClinicRepository clinicRepository,
     IAppointmentRepository appointmentRepository,
     ICurrentUser currentUser,
+    IProviderAccessPolicy accessPolicy,
     TimeProvider? timeProvider = null) : IProviderService
 {
     private TimeProvider Clock => timeProvider ?? TimeProvider.System;
@@ -39,7 +41,7 @@ public class ProviderService(
         Guid? clinicId,
         ProviderVerificationStatus? verificationStatus = null)
     {
-        var effectiveStatus = currentUser.IsAdministrator() ? verificationStatus : ProviderVerificationStatus.VERIFIED;
+        var effectiveStatus = accessPolicy.ResolveVerificationFilter(verificationStatus);
         var offset = query.GetOffset();
         var (items, totalCount) = await providerRepository.SearchProvidersAsync(
             query,
@@ -90,7 +92,7 @@ public class ProviderService(
         bool includeInactive)
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
-        await currentUser.RequireVerifiedProviderAsync(providerId);
+        await accessPolicy.EnsureCanViewCalendarAsync(providerId);
         if (from >= to)
             throw new DomainValidationException("'from' must be earlier than 'to'.", nameof(from));
         if (to - from > MaxCalendarRange)
@@ -112,7 +114,7 @@ public class ProviderService(
 
         var provider = await providerRepository.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
-        await EnsureCanViewProviderAppointmentsAsync(provider);
+        await accessPolicy.EnsureCanViewAppointmentsAsync(provider);
 
         var offset = query.GetOffset();
         var (items, totalCount) = await providerRepository.SearchPatientRosterAsync(
@@ -140,7 +142,7 @@ public class ProviderService(
 
         var provider = await providerRepository.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
-        await EnsureCanViewProviderAppointmentsAsync(provider);
+        await accessPolicy.EnsureCanViewAppointmentsAsync(provider);
 
         var appointments = await appointmentRepository.GetAppointmentsByProviderIdAsync(providerId);
         return appointments.Select(appointment => appointment.ToResponse()).ToList();
@@ -163,7 +165,7 @@ public class ProviderService(
     public async Task<Guid> UpdateProviderAsync(ProviderRequest request)
     {
         ValidateRequest(request);
-        await EnsureCanUpdateProviderAsync(request);
+        await accessPolicy.EnsureCanUpdateAsync(request);
 
         var provider = await providerRepository.GetProviderByIdAsync(request.Id);
         if (provider == null)
@@ -207,7 +209,7 @@ public class ProviderService(
 
         var provider = await providerRepository.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
-        await currentUser.RequireClinicAdminOrAdministratorAsync(provider.ClinicId);
+        await accessPolicy.EnsureCanChangeVerificationAsync(provider);
 
         var expected = provider.VerificationStatus;
         change(provider);
@@ -221,29 +223,6 @@ public class ProviderService(
         int totalCount,
         PageQuery query) =>
         new(items.Select(item => item.ToResponse()).ToArray(), totalCount, query.Page, query.PageSize);
-
-    private async Task EnsureCanUpdateProviderAsync(ProviderRequest request)
-    {
-        if (currentUser.IsAdministrator())
-            return;
-
-        var self = await currentUser.RequireProviderAsync(request.Id);
-        if (self.ClinicId != request.ClinicId)
-            throw new ForbiddenException("Providers cannot change their own clinic.");
-    }
-
-    private async Task EnsureCanViewProviderAppointmentsAsync(Provider provider)
-    {
-        currentUser.RequireAuthenticated();
-        if (currentUser.IsAdministrator())
-            return;
-        if (await currentUser.GetProviderAsync() is { } self && self.Id == provider.Id)
-            return;
-        if (await currentUser.IsClinicAdminOfAsync(provider.ClinicId))
-            return;
-
-        throw new ForbiddenException($"Provider '{provider.Id}' appointments are not visible to the signed-in user.");
-    }
 
     private static void ValidateRequest(ProviderRequest request)
     {

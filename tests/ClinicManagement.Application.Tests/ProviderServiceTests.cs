@@ -1,3 +1,4 @@
+using ClinicManagement.Application.Authorization;
 using ClinicManagement.Application.Repositories;
 using ClinicManagement.Application.Common.Exceptions;
 using ClinicManagement.Application.Models;
@@ -14,11 +15,25 @@ public class ProviderServiceTests
 {
     private static readonly TestCurrentUser Admin = new() { Roles = ["admin"] };
 
+    private static ProviderService CreateService(
+        IProviderRepository providerRepository,
+        IClinicRepository clinicRepository,
+        IAppointmentRepository appointmentRepository,
+        TestCurrentUser currentUser,
+        TimeProvider? timeProvider = null) =>
+        new(
+            providerRepository,
+            clinicRepository,
+            appointmentRepository,
+            currentUser,
+            new ProviderAccessPolicy(currentUser, new ClinicAccessPolicy(currentUser)),
+            timeProvider);
+
     [Fact]
     public async Task RegisterProviderAsync_StoresAPendingProviderAtTheChosenClinic()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(providerRepository, new FakeClinicRepository { Exists = true }, new FakeAppointmentRepository(), new TestCurrentUser());
+        var service = CreateService(providerRepository, new FakeClinicRepository { Exists = true }, new FakeAppointmentRepository(), new TestCurrentUser());
         var id = Guid.NewGuid();
         var clinicId = Guid.NewGuid();
 
@@ -36,7 +51,7 @@ public class ProviderServiceTests
     public async Task RegisterProviderAsync_RejectsBlankSpecialtyBeforeStoring()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), new TestCurrentUser());
+        var service = CreateService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), new TestCurrentUser());
 
         var exception = await Assert.ThrowsAsync<DomainValidationException>(
             () => service.RegisterProviderAsync(new ProviderRegistrationRequest(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", " ")));
@@ -49,7 +64,7 @@ public class ProviderServiceTests
     public async Task RegisterProviderAsync_ThrowsWhenClinicDoesNotExist()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(providerRepository, new FakeClinicRepository { Exists = false }, new FakeAppointmentRepository(), new TestCurrentUser());
+        var service = CreateService(providerRepository, new FakeClinicRepository { Exists = false }, new FakeAppointmentRepository(), new TestCurrentUser());
 
         await Assert.ThrowsAsync<ResourceNotFoundException>(
             () => service.RegisterProviderAsync(new ProviderRegistrationRequest(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing")));
@@ -63,7 +78,7 @@ public class ProviderServiceTests
         var pending = Provider.Register(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         pending.AssignUser(Guid.NewGuid());
         var providerRepository = new FakeProviderRepository { ExistingProvider = pending };
-        var service = new ProviderService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), Admin);
+        var service = CreateService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), Admin);
 
         await service.VerifyProviderAsync(pending.Id);
 
@@ -77,7 +92,7 @@ public class ProviderServiceTests
     {
         var verified = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         var providerRepository = new FakeProviderRepository { ExistingProvider = verified };
-        var service = new ProviderService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), Admin);
+        var service = CreateService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), Admin);
 
         await Assert.ThrowsAsync<InvalidStatusTransitionException>(() => service.RejectProviderAsync(verified.Id));
 
@@ -94,7 +109,7 @@ public class ProviderServiceTests
             ExistingProvider = pending,
             VerificationChangeSucceeds = false
         };
-        var service = new ProviderService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), Admin);
+        var service = CreateService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), Admin);
 
         await Assert.ThrowsAsync<ConcurrentModificationException>(() => service.VerifyProviderAsync(pending.Id));
     }
@@ -106,7 +121,7 @@ public class ProviderServiceTests
         var pending = Provider.Register(Guid.NewGuid(), clinicId, "Grace", "Hopper", "Computing");
         var providerRepository = new FakeProviderRepository { ExistingProvider = pending };
         var clinicAdmin = new TestCurrentUser { Roles = ["clinicadmin"], AdministeredClinicIds = [clinicId] };
-        var service = new ProviderService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), clinicAdmin);
+        var service = CreateService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), clinicAdmin);
 
         await service.VerifyProviderAsync(pending.Id);
 
@@ -121,7 +136,7 @@ public class ProviderServiceTests
         var pending = Provider.Register(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         var providerRepository = new FakeProviderRepository { ExistingProvider = pending };
         var otherClinicAdmin = new TestCurrentUser { Roles = ["clinicadmin"], AdministeredClinicIds = [Guid.NewGuid()] };
-        var service = new ProviderService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), otherClinicAdmin);
+        var service = CreateService(providerRepository, new FakeClinicRepository(), new FakeAppointmentRepository(), otherClinicAdmin);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => service.RejectProviderAsync(pending.Id));
 
@@ -132,7 +147,7 @@ public class ProviderServiceTests
     public async Task GetProviderCalendarAsync_RejectsInvertedAndOversizedRanges()
     {
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -152,7 +167,7 @@ public class ProviderServiceTests
     public async Task GetProviderCalendarAsync_ForbidsProviderOtherThanTheCaller()
     {
         var caller = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = caller },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -172,7 +187,7 @@ public class ProviderServiceTests
             "Grace",
             "Hopper",
             "Computing");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -188,7 +203,7 @@ public class ProviderServiceTests
     {
         var clinic = Clinic.Create(Guid.NewGuid(), "Riverside Clinic", "1 River Road", "555-0100");
         var provider = Provider.Create(Guid.NewGuid(), "Alan", "Turing", "Computing", clinic);
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -202,7 +217,7 @@ public class ProviderServiceTests
     public async Task GetProviderByIdAsync_LeavesClinicNameNullWithoutAClinic()
     {
         var provider = Provider.Register(Guid.NewGuid(), Guid.NewGuid(), "Edsger", "Dijkstra", "Algorithms");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -218,7 +233,7 @@ public class ProviderServiceTests
         var clinicId = Guid.NewGuid();
         var providerRepository = new FakeProviderRepository();
         var clinicRepository = new FakeClinicRepository { Exists = true };
-        var service = new ProviderService(providerRepository, clinicRepository, new FakeAppointmentRepository(), new TestCurrentUser());
+        var service = CreateService(providerRepository, clinicRepository, new FakeAppointmentRepository(), new TestCurrentUser());
         var request = new ProviderRequest(Guid.NewGuid(), clinicId, "  Grace ", " Hopper  ", "  Computing ");
 
         var result = await service.AddProviderAsync(request);
@@ -236,7 +251,7 @@ public class ProviderServiceTests
     public async Task AddProviderAsync_StoresFeeAndGender()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository { Exists = true },
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -253,7 +268,7 @@ public class ProviderServiceTests
     public async Task AddProviderAsync_LeavesFeeAndGenderUnsetWhenOmitted()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository { Exists = true },
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -270,7 +285,7 @@ public class ProviderServiceTests
     public async Task AddProviderAsync_RejectsUnknownGenderBeforeStoring()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository { Exists = true },
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -287,7 +302,7 @@ public class ProviderServiceTests
     public async Task RegisterProviderAsync_StoresFeeAndGender()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(providerRepository, new FakeClinicRepository { Exists = true }, new FakeAppointmentRepository(), new TestCurrentUser());
+        var service = CreateService(providerRepository, new FakeClinicRepository { Exists = true }, new FakeAppointmentRepository(), new TestCurrentUser());
 
         await service.RegisterProviderAsync(
             new ProviderRegistrationRequest(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing", 900m, Gender.OTHER));
@@ -303,7 +318,7 @@ public class ProviderServiceTests
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         provider.SetFee(2000m);
         provider.SetGender(Gender.MALE);
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -318,7 +333,7 @@ public class ProviderServiceTests
     public async Task AddProviderAsync_ThrowsWhenClinicDoesNotExist()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository { Exists = false },
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -344,7 +359,7 @@ public class ProviderServiceTests
             ExistingProvider = provider,
             HasAppointments = true
         };
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -360,7 +375,7 @@ public class ProviderServiceTests
     {
         var clinic = Clinic.Create(Guid.NewGuid(), "Clinic", "Address", "555-0100");
         var provider = Provider.Create(Guid.NewGuid(), "Grace", "Hopper", "Computing", clinic);
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository { ExistingClinic = clinic },
             new FakeAppointmentRepository(), new TestCurrentUser());
@@ -391,7 +406,7 @@ public class ProviderServiceTests
             DateTimeOffset.UtcNow);
         var appointments = new FakeAppointmentRepository();
         appointments.Appointments.Add(appointment);
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository { ExistingClinic = clinic },
             appointments, new TestCurrentUser { Roles = ["admin"] });
@@ -409,7 +424,7 @@ public class ProviderServiceTests
     public async Task RegisterProviderAsync_LinksProviderToSignedInUser()
     {
         var providerRepository = new FakeProviderRepository();
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository { Exists = true },
             new FakeAppointmentRepository(),
@@ -426,7 +441,7 @@ public class ProviderServiceTests
         var existing = Provider.Register(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         existing.AssignUser(RegisteringUserId);
         var providerRepository = new FakeProviderRepository { ExistingByUserId = existing };
-        var service = new ProviderService(
+        var service = CreateService(
             providerRepository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -442,7 +457,7 @@ public class ProviderServiceTests
     public async Task GetProviderCalendarAsync_ForbidsUnverifiedProvider()
     {
         var pending = Provider.Register(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = pending },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -459,7 +474,7 @@ public class ProviderServiceTests
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         var repository = new FakeProviderRepository { ExistingProvider = provider };
         var now = new DateTimeOffset(2030, 1, 1, 9, 0, 0, TimeSpan.Zero);
-        var service = new ProviderService(
+        var service = CreateService(
             repository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -482,7 +497,7 @@ public class ProviderServiceTests
     {
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         var repository = new FakeProviderRepository { ExistingProvider = provider };
-        var service = new ProviderService(
+        var service = CreateService(
             repository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -499,7 +514,7 @@ public class ProviderServiceTests
         var clinicId = Guid.NewGuid();
         var provider = Provider.Create(Guid.NewGuid(), clinicId, "Grace", "Hopper", "Computing");
         var repository = new FakeProviderRepository { ExistingProvider = provider };
-        var service = new ProviderService(
+        var service = CreateService(
             repository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -516,7 +531,7 @@ public class ProviderServiceTests
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         var other = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Alan", "Turing", "Computing");
         var repository = new FakeProviderRepository { ExistingProvider = provider };
-        var service = new ProviderService(
+        var service = CreateService(
             repository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -530,7 +545,7 @@ public class ProviderServiceTests
     public async Task GetPatientRosterAsync_ForbidsClinicAdminOfAnotherClinic()
     {
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -542,7 +557,7 @@ public class ProviderServiceTests
     [Fact]
     public async Task GetPatientRosterAsync_ThrowsNotFoundForUnknownProvider()
     {
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository(),
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -556,7 +571,7 @@ public class ProviderServiceTests
     {
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
         var repository = new FakeProviderRepository { ExistingProvider = provider };
-        var service = new ProviderService(
+        var service = CreateService(
             repository,
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),
@@ -571,7 +586,7 @@ public class ProviderServiceTests
     public async Task GetAppointmentsByProviderIdAsync_ForbidsClinicAdminOfAnotherClinic()
     {
         var provider = Provider.Create(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
-        var service = new ProviderService(
+        var service = CreateService(
             new FakeProviderRepository { ExistingProvider = provider },
             new FakeClinicRepository(),
             new FakeAppointmentRepository(),

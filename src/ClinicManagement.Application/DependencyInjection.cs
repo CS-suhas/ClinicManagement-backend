@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<IAppointmentAccessPolicy, AppointmentAccessPolicy>();
         services.AddScoped<IPatientAccessPolicy, PatientAccessPolicy>();
         services.AddScoped<IClinicAccessPolicy, ClinicAccessPolicy>();
+        services.AddScoped<IProviderAccessPolicy, ProviderAccessPolicy>();
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IAllergyTypeService, AllergyTypeService>();
