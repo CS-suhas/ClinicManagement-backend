@@ -153,7 +153,8 @@ internal sealed class InMemoryPatientRepository(InMemoryStore store)
     public Task<Guid> DeletePatientAllergyAsync(Guid patientId, Guid allergyId) => throw new NotSupportedException();
 }
 
-internal sealed class InMemoryProviderRepository(InMemoryStore store) : IProviderRepository
+internal sealed class InMemoryProviderRepository(InMemoryStore store)
+    : IProviderReader, IProviderWriter, IProviderQueries
 {
     private Provider Attach(Provider provider)
     {

@@ -10,7 +10,8 @@ namespace ClinicManagement.Application.Services;
 
 public class ClinicService(
     IClinicRepository clinicRepository,
-    IProviderRepository providerRepository,
+    IProviderReader providerReader,
+    IProviderQueries providerQueries,
     IAppointmentReader appointmentReader,
     IClinicAccessPolicy accessPolicy) : IClinicService
 {
@@ -25,7 +26,7 @@ public class ClinicService(
     public async Task<IEnumerable<ClinicListItemResponse>> GetAllClinicsAsync()
     {
         var clinics = await clinicRepository.GetAllClinicsAsync();
-        var providerCounts = await providerRepository.GetVerifiedProviderCountsByClinicAsync();
+        var providerCounts = await providerQueries.GetVerifiedProviderCountsByClinicAsync();
         return clinics.Select(clinic => clinic.ToListItem(providerCounts.GetValueOrDefault(clinic.Id))).ToList();
     }
 
@@ -33,7 +34,7 @@ public class ClinicService(
     {
         var offset = query.GetOffset();
         var (items, totalCount) = await clinicRepository.SearchClinicsAsync(query, offset);
-        var providerCounts = await providerRepository.GetVerifiedProviderCountsByClinicAsync();
+        var providerCounts = await providerQueries.GetVerifiedProviderCountsByClinicAsync();
         return new PagedResponse<ClinicListItemResponse>(
             items.Select(item => item.ToListItem(providerCounts.GetValueOrDefault(item.Id))).ToArray(),
             totalCount,
@@ -47,7 +48,7 @@ public class ClinicService(
 
         await clinicRepository.GetRequiredClinicAsync(clinicId);
 
-        var providers = await providerRepository.GetProvidersByClinicIdAsync(clinicId);
+        var providers = await providerReader.GetProvidersByClinicIdAsync(clinicId);
         var seesApplicants = await accessPolicy.CanSeeUnverifiedProvidersAsync(clinicId);
         return providers
             .Where(provider => seesApplicants || provider.VerificationStatus == ProviderVerificationStatus.VERIFIED)

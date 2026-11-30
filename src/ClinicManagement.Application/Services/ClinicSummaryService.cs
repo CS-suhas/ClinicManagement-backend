@@ -9,7 +9,7 @@ namespace ClinicManagement.Application.Services;
 
 public class ClinicSummaryService(
     IClinicRepository clinicRepository,
-    IProviderRepository providerRepository,
+    IProviderReader providerReader,
     IStatusRepository statusRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider) : IClinicSummaryService
@@ -24,7 +24,7 @@ public class ClinicSummaryService(
 
         var clinic = await clinicRepository.GetRequiredClinicAsync(clinicId);
 
-        var verifiedProviders = (await providerRepository.GetProvidersByClinicIdAsync(clinicId))
+        var verifiedProviders = (await providerReader.GetProvidersByClinicIdAsync(clinicId))
             .Where(provider => provider.VerificationStatus == ProviderVerificationStatus.VERIFIED)
             .OrderBy(provider => provider.LastName, StringComparer.Ordinal)
             .ThenBy(provider => provider.FirstName, StringComparer.Ordinal)

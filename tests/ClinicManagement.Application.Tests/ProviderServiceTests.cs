@@ -16,12 +16,14 @@ public class ProviderServiceTests
     private static readonly TestCurrentUser Admin = new() { Roles = ["admin"] };
 
     private static ProviderService CreateService(
-        IProviderRepository providerRepository,
+        FakeProviderRepository providerRepository,
         IClinicRepository clinicRepository,
         FakeAppointmentRepository appointmentRepository,
         TestCurrentUser currentUser,
         TimeProvider? timeProvider = null) =>
         new(
+            providerRepository,
+            providerRepository,
             providerRepository,
             clinicRepository,
             appointmentRepository,
@@ -601,7 +603,7 @@ public class ProviderServiceTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class FakeProviderRepository : IProviderRepository
+    private sealed class FakeProviderRepository : IProviderReader, IProviderWriter, IProviderQueries
     {
         public Task<IReadOnlyDictionary<Guid, int>> GetVerifiedProviderCountsByClinicAsync() =>
             throw new NotSupportedException();

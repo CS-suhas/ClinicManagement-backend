@@ -192,10 +192,14 @@ public class ClinicServiceTests
         FakeClinicRepository clinicRepository,
         FakeProviderRepository? providerRepository = null,
         FakeAppointmentRepository? appointmentRepository = null,
-        TestCurrentUser? currentUser = null) =>
-        new(
+        TestCurrentUser? currentUser = null)
+    {
+        var providers = providerRepository ?? new FakeProviderRepository();
+        return new(
             clinicRepository,
-            providerRepository ?? new FakeProviderRepository(),
+            providers,
+            providers,
             appointmentRepository ?? new FakeAppointmentRepository(),
             new ClinicAccessPolicy(currentUser ?? new TestCurrentUser { Roles = ["admin"] }));
+    }
 }

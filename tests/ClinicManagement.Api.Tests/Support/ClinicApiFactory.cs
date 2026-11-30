@@ -63,7 +63,9 @@ public sealed class ClinicApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPatientReader>();
             services.RemoveAll<IPatientWriter>();
             services.RemoveAll<IPatientAllergyRepository>();
-            services.RemoveAll<IProviderRepository>();
+            services.RemoveAll<IProviderReader>();
+            services.RemoveAll<IProviderWriter>();
+            services.RemoveAll<IProviderQueries>();
             services.RemoveAll<IClinicRepository>();
             services.RemoveAll<IAppointmentReader>();
             services.RemoveAll<IAppointmentWriter>();
@@ -80,7 +82,10 @@ public sealed class ClinicApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IPatientReader>(patients);
             services.AddSingleton<IPatientWriter>(patients);
             services.AddSingleton<IPatientAllergyRepository>(patients);
-            services.AddSingleton<IProviderRepository>(new InMemoryProviderRepository(Store));
+            var providers = new InMemoryProviderRepository(Store);
+            services.AddSingleton<IProviderReader>(providers);
+            services.AddSingleton<IProviderWriter>(providers);
+            services.AddSingleton<IProviderQueries>(providers);
             services.AddSingleton<IClinicRepository>(new InMemoryClinicRepository(Store));
             var appointments = new InMemoryAppointmentRepository(Store);
             services.AddSingleton<IAppointmentReader>(appointments);

@@ -95,7 +95,7 @@ internal static class ClinicTestDoubles
                 (AllClinics.Skip(offset).Take(query.PageSize).ToList(), AllClinics.Count));
     }
 
-    internal sealed class FakeProviderRepository : IProviderRepository
+    internal sealed class FakeProviderRepository : IProviderReader, IProviderQueries
     {
         public Task<IReadOnlyDictionary<Guid, int>> GetVerifiedProviderCountsByClinicAsync() =>
             Task.FromResult<IReadOnlyDictionary<Guid, int>>(Providers
@@ -113,10 +113,6 @@ internal static class ClinicTestDoubles
             ClinicManagement.Application.Models.PageQuery query,
             int offset,
             Guid? clinicId) => throw new NotSupportedException();
-        public Task<bool> TryUpdateVerificationStatusAsync(
-            Guid providerId,
-            ClinicManagement.Domain.Enums.ProviderVerificationStatus expected,
-            ClinicManagement.Domain.Enums.ProviderVerificationStatus next) => throw new NotSupportedException();
         public List<Provider> Providers { get; } = [];
 
         public Task<Provider?> GetProviderByIdAsync(Guid providerId) => Task.FromResult<Provider?>(null);
@@ -124,10 +120,6 @@ internal static class ClinicTestDoubles
             Task.FromResult<IEnumerable<Provider>>(Providers);
         public Task<IEnumerable<Provider>> GetProvidersByClinicIdAsync(Guid clinicId) =>
             Task.FromResult<IEnumerable<Provider>>(Providers.Where(provider => provider.ClinicId == clinicId));
-        public Task<Guid> AddProviderAsync(Provider provider, Guid clinicId) => Task.FromResult(provider.Id);
-        public Task<Guid> UpdateProviderAsync(Provider provider, Guid clinicId) => Task.FromResult(provider.Id);
-        public Task<Guid> DeleteProviderAsync(Guid providerId) => Task.FromResult(providerId);
-        public Task<bool> HasAppointmentsAsync(Guid providerId) => Task.FromResult(false);
         public Task<(IReadOnlyList<Provider> Items, int TotalCount)> SearchProvidersAsync(
             ClinicManagement.Application.Models.PageQuery query,
             int offset,

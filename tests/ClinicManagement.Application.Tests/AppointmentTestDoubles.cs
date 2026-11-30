@@ -189,16 +189,8 @@ internal static class AppointmentTestDoubles
         }
     }
 
-    internal sealed class FakeProviderRepository : IProviderRepository
+    internal sealed class FakeProviderRepository : IProviderReader
     {
-        public Task<IReadOnlyDictionary<Guid, int>> GetVerifiedProviderCountsByClinicAsync() =>
-            throw new NotSupportedException();
-        public Task<(IReadOnlyList<ClinicManagement.Application.Models.ProviderPatientRosterItem> Items, int TotalCount)>
-            SearchPatientRosterAsync(
-                Guid providerId,
-                ClinicManagement.Application.Models.PageQuery query,
-                int offset,
-                DateTimeOffset now) => throw new NotSupportedException();
         public Task<Provider?> GetByUserIdAsync(Guid userId) => Task.FromResult<Provider?>(null);
         public Provider? ConfiguredProvider { get; init; }
         public bool ProviderMissing { get; init; }
@@ -208,26 +200,8 @@ internal static class AppointmentTestDoubles
                 ? null
                 : ConfiguredProvider ?? Provider.Create(providerId, Guid.NewGuid(), "Test", "Provider", "General"));
         public Task<IEnumerable<Provider>> GetAllProvidersAsync() => throw new NotSupportedException();
-        public Task<Guid> AddProviderAsync(Provider request, Guid clinicId) => throw new NotSupportedException();
-        public Task<Guid> UpdateProviderAsync(Provider request, Guid clinicId) => throw new NotSupportedException();
-        public Task<Guid> DeleteProviderAsync(Guid providerId) => throw new NotSupportedException();
-        public Task<bool> HasAppointmentsAsync(Guid providerId) => throw new NotSupportedException();
         public Task<IEnumerable<Provider>> GetProvidersByClinicIdAsync(Guid clinicId) =>
             throw new NotSupportedException();
-        public Task<(IReadOnlyList<Provider> Items, int TotalCount)> SearchProvidersAsync(
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset,
-            Guid? clinicId,
-            ClinicManagement.Domain.Enums.ProviderVerificationStatus? verificationStatus = null) =>
-            throw new NotSupportedException();
-        public Task<(IReadOnlyList<Provider> Items, int TotalCount)> SearchPublicProvidersAsync(
-            ClinicManagement.Application.Models.PageQuery query,
-            int offset,
-            Guid? clinicId) => throw new NotSupportedException();
-        public Task<bool> TryUpdateVerificationStatusAsync(
-            Guid providerId,
-            ClinicManagement.Domain.Enums.ProviderVerificationStatus expected,
-            ClinicManagement.Domain.Enums.ProviderVerificationStatus next) => throw new NotSupportedException();
     }
 
     internal sealed class FakeClinicRepository : IClinicRepository

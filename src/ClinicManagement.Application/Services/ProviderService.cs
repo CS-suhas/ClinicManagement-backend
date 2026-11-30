@@ -12,7 +12,9 @@ using ClinicManagement.Domain.Exceptions;
 namespace ClinicManagement.Application.Services;
 
 public class ProviderService(
-    IProviderRepository providerRepository,
+    IProviderReader providerReader,
+    IProviderWriter providerWriter,
+    IProviderQueries providerQueries,
     IClinicRepository clinicRepository,
     IAppointmentReader appointmentReader,
     IAppointmentQueries appointmentQueries,
@@ -26,14 +28,14 @@ public class ProviderService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId)
+        var provider = await providerReader.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
         return provider.ToResponse();
     }
 
     public async Task<List<ProviderResponse>> GetAllProvidersAsync()
     {
-        var providers = await providerRepository.GetAllProvidersAsync();
+        var providers = await providerReader.GetAllProvidersAsync();
         return providers.Select(item => item.ToResponse()).ToList();
     }
 
@@ -44,7 +46,7 @@ public class ProviderService(
     {
         var effectiveStatus = accessPolicy.ResolveVerificationFilter(verificationStatus);
         var offset = query.GetOffset();
-        var (items, totalCount) = await providerRepository.SearchProvidersAsync(
+        var (items, totalCount) = await providerQueries.SearchProvidersAsync(
             query,
             offset,
             clinicId,
@@ -55,7 +57,7 @@ public class ProviderService(
     public async Task<PagedResponse<ProviderResponse>> SearchProviderDirectoryAsync(PageQuery query, Guid? clinicId)
     {
         var offset = query.GetOffset();
-        var (items, totalCount) = await providerRepository.SearchPublicProvidersAsync(query, offset, clinicId);
+        var (items, totalCount) = await providerQueries.SearchPublicProvidersAsync(query, offset, clinicId);
         return ToPage(items, totalCount, query);
     }
 
@@ -69,7 +71,7 @@ public class ProviderService(
 
         var userId = currentUser.RequireUserId();
         var subject = currentUser.RequireSubject();
-        if (await providerRepository.GetByUserIdAsync(userId) is not null)
+        if (await providerReader.GetByUserIdAsync(userId) is not null)
             throw new IdentityAlreadyLinkedException("provider", subject);
 
         if (!await clinicRepository.ClinicExistsAsync(request.ClinicId))
@@ -77,7 +79,7 @@ public class ProviderService(
 
         var provider = request.ToEntity();
         provider.AssignUser(userId);
-        return await providerRepository.AddProviderAsync(provider, provider.ClinicId);
+        return await providerWriter.AddProviderAsync(provider, provider.ClinicId);
     }
 
     public Task VerifyProviderAsync(Guid providerId) =>
@@ -113,12 +115,12 @@ public class ProviderService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId)
+        var provider = await providerReader.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
         await accessPolicy.EnsureCanViewAppointmentsAsync(provider);
 
         var offset = query.GetOffset();
-        var (items, totalCount) = await providerRepository.SearchPatientRosterAsync(
+        var (items, totalCount) = await providerQueries.SearchPatientRosterAsync(
             providerId,
             query,
             offset,
@@ -130,7 +132,7 @@ public class ProviderService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId)
+        var provider = await providerReader.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
         if (provider.Clinic is null)
             throw new ResourceNotFoundException($"Provider '{providerId}' does not belong to a clinic.");
@@ -141,7 +143,7 @@ public class ProviderService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId)
+        var provider = await providerReader.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
         await accessPolicy.EnsureCanViewAppointmentsAsync(provider);
 
@@ -159,7 +161,7 @@ public class ProviderService(
             throw new ResourceNotFoundException("Clinic", request.ClinicId);
         }
         var provider = request.ToEntity();
-        await providerRepository.AddProviderAsync(provider, request.ClinicId);
+        await providerWriter.AddProviderAsync(provider, request.ClinicId);
         return provider.Id;
     }
 
@@ -168,7 +170,7 @@ public class ProviderService(
         ValidateRequest(request);
         await accessPolicy.EnsureCanUpdateAsync(request);
 
-        var provider = await providerRepository.GetProviderByIdAsync(request.Id);
+        var provider = await providerReader.GetProviderByIdAsync(request.Id);
         if (provider == null)
         {
             throw new ResourceNotFoundException("Provider", request.Id);
@@ -179,7 +181,7 @@ public class ProviderService(
             throw new ResourceNotFoundException("Clinic", request.ClinicId);
         }
         request.ApplyTo(provider);
-        await providerRepository.UpdateProviderAsync(provider, request.ClinicId);
+        await providerWriter.UpdateProviderAsync(provider, request.ClinicId);
         return provider.Id;
     }
 
@@ -187,18 +189,18 @@ public class ProviderService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId);
+        var provider = await providerReader.GetProviderByIdAsync(providerId);
         if (provider == null)
         {
             throw new ResourceNotFoundException("Provider", providerId);
         }
 
-        if (await providerRepository.HasAppointmentsAsync(providerId))
+        if (await providerWriter.HasAppointmentsAsync(providerId))
         {
             throw new ProviderHasAppointmentsException(providerId);
         }
 
-        await providerRepository.DeleteProviderAsync(provider.Id);
+        await providerWriter.DeleteProviderAsync(provider.Id);
         return providerId;
     }
 
@@ -208,14 +210,14 @@ public class ProviderService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId)
+        var provider = await providerReader.GetProviderByIdAsync(providerId)
             ?? throw new ResourceNotFoundException("Provider", providerId);
         await accessPolicy.EnsureCanChangeVerificationAsync(provider);
 
         var expected = provider.VerificationStatus;
         change(provider);
 
-        if (!await providerRepository.TryUpdateVerificationStatusAsync(providerId, expected, provider.VerificationStatus))
+        if (!await providerWriter.TryUpdateVerificationStatusAsync(providerId, expected, provider.VerificationStatus))
             throw new ConcurrentModificationException("Provider", providerId);
     }
 

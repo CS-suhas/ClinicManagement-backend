@@ -17,7 +17,7 @@ public class AppointmentService(
     IAppointmentQueries appointmentQueries,
     IPatientReader patientReader,
     IClinicRepository clinicRepository,
-    IProviderRepository providerRepository,
+    IProviderReader providerReader,
     IAppointmentAccessPolicy accessPolicy,
     IAppointmentSchedulingPolicy schedulingPolicy,
     TimeProvider timeProvider) : IAppointmentService
@@ -37,7 +37,7 @@ public class AppointmentService(
             throw new ResourceNotFoundException("Patient", request.PatientId);
         }
 
-        var provider = await providerRepository.GetProviderByIdAsync(request.ProviderId)
+        var provider = await providerReader.GetProviderByIdAsync(request.ProviderId)
             ?? throw new ResourceNotFoundException("Provider", request.ProviderId);
         if (!provider.IsAcceptingAppointments)
         {
@@ -88,7 +88,7 @@ public class AppointmentService(
     public async Task<ProviderResponse> GetProviderByAppointmentIdAsync(Guid appointmentId)
     {
         var appointment = await GetViewableAppointmentAsync(appointmentId);
-        var provider = await providerRepository.GetProviderByIdAsync(appointment.ProviderId)
+        var provider = await providerReader.GetProviderByIdAsync(appointment.ProviderId)
             ?? throw new ResourceNotFoundException("Provider", appointment.ProviderId);
         return provider.ToResponse();
     }

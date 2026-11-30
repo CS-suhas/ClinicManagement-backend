@@ -13,7 +13,7 @@ namespace ClinicManagement.Application.Services;
 public class ProviderAvailabilityService(
     IAppointmentQueries appointmentQueries,
     IAppointmentScheduleLookup scheduleLookup,
-    IProviderRepository providerRepository,
+    IProviderReader providerReader,
     ClinicManagementSettings clinicSettings,
     TimeProvider timeProvider) : IProviderAvailabilityService
 {
@@ -24,7 +24,7 @@ public class ProviderAvailabilityService(
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
         var day = ParseBookingDate(date);
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId);
+        var provider = await providerReader.GetProviderByIdAsync(providerId);
         if (provider is null || !provider.IsAcceptingAppointments)
             throw new ResourceNotFoundException("Provider", providerId);
 
@@ -45,7 +45,7 @@ public class ProviderAvailabilityService(
     {
         RequestValidator.EnsureGuid(providerId, nameof(providerId), "Provider ID");
 
-        var provider = await providerRepository.GetProviderByIdAsync(providerId);
+        var provider = await providerReader.GetProviderByIdAsync(providerId);
         if (provider is null || !provider.IsAcceptingAppointments || provider.Clinic is null)
             throw new ResourceNotFoundException("Provider", providerId);
 

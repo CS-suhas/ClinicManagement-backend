@@ -11,7 +11,7 @@ public sealed class CurrentUser(
     UserAccessContextHolder holder,
     IUserRepository userRepository,
     IPatientReader patientReader,
-    IProviderRepository providerRepository) : ICurrentUser
+    IProviderReader providerReader) : ICurrentUser
 {
     private Task<Patient?>? patient;
     private Task<Provider?>? provider;
@@ -60,7 +60,7 @@ public sealed class CurrentUser(
 
     private async Task<Provider?> LoadProviderAsync() =>
         await GetContextAsync() is { ProviderId: not null } context
-            ? await providerRepository.GetByUserIdAsync(context.UserId)
+            ? await providerReader.GetByUserIdAsync(context.UserId)
             : null;
 
     private async Task<UserAccessContext?> GetContextAsync()

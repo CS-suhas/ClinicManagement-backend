@@ -7,7 +7,8 @@ using ClinicManagement.Application.Models;
 
 namespace ClinicManagement.Infrastructure.Repositories;
 
-public class ProviderRepository(IDbConnectionFactory connectionFactory) : IProviderRepository
+public class ProviderRepository(IDbConnectionFactory connectionFactory)
+    : IProviderReader, IProviderWriter, IProviderQueries
 {
     private const string SelectProviderWithClinic = """
         SELECT pr.Id, pr.FirstName, pr.LastName, pr.Specialty, pr.ClinicId, pr.VerificationStatus, pr.UserId, pr.Fee, pr.Gender,

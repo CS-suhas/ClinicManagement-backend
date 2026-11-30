@@ -23,7 +23,10 @@ public static class DependencyInjection
         services.AddScoped<IPatientWriter>(sp => sp.GetRequiredService<PatientRepository>());
         services.AddScoped<IPatientAllergyRepository>(sp => sp.GetRequiredService<PatientRepository>());
         services.AddScoped<IClinicRepository, ClinicRepository>();
-        services.AddScoped<IProviderRepository, ProviderRepository>();
+        services.AddScoped<ProviderRepository>();
+        services.AddScoped<IProviderReader>(sp => sp.GetRequiredService<ProviderRepository>());
+        services.AddScoped<IProviderWriter>(sp => sp.GetRequiredService<ProviderRepository>());
+        services.AddScoped<IProviderQueries>(sp => sp.GetRequiredService<ProviderRepository>());
         services.AddScoped<AppointmentRepository>();
         services.AddScoped<IAppointmentReader>(sp => sp.GetRequiredService<AppointmentRepository>());
         services.AddScoped<IAppointmentWriter>(sp => sp.GetRequiredService<AppointmentRepository>());
