@@ -47,53 +47,11 @@ public static class CurrentUserGuard
         return provider;
     }
 
-    public static async Task RequireProviderOrAdministratorAsync(this ICurrentUser currentUser, Guid providerId)
-    {
-        currentUser.RequireAuthenticated();
-        if (currentUser.IsAdministrator())
-            return;
-
-        await currentUser.RequireProviderAsync(providerId);
-    }
-
-    public static async Task RequireClinicAdminAsync(this ICurrentUser currentUser, Guid clinicId)
-    {
-        currentUser.RequireAuthenticated();
-
-        if (!await currentUser.IsClinicAdminOfAsync(clinicId))
-            throw new ForbiddenException($"The signed-in user does not administer clinic '{clinicId}'.");
-    }
-
-    public static async Task RequireClinicAdminOrAdministratorAsync(this ICurrentUser currentUser, Guid clinicId)
-    {
-        currentUser.RequireAuthenticated();
-        if (currentUser.IsAdministrator())
-            return;
-
-        await currentUser.RequireClinicAdminAsync(clinicId);
-    }
-
     public static async Task<Patient> RequirePatientAsync(this ICurrentUser currentUser)
     {
         currentUser.RequireAuthenticated();
 
         return await currentUser.GetPatientAsync()
             ?? throw new ForbiddenException("The signed-in user is not a registered patient.");
-    }
-
-    public static async Task RequirePatientSelfAsync(this ICurrentUser currentUser, Guid patientId)
-    {
-        var patient = await currentUser.RequirePatientAsync();
-        if (patient.Id != patientId)
-            throw new ForbiddenException($"Patient '{patientId}' is not the signed-in patient.");
-    }
-
-    public static async Task RequirePatientSelfOrAdministratorAsync(this ICurrentUser currentUser, Guid patientId)
-    {
-        currentUser.RequireAuthenticated();
-        if (currentUser.IsAdministrator())
-            return;
-
-        await currentUser.RequirePatientSelfAsync(patientId);
     }
 }

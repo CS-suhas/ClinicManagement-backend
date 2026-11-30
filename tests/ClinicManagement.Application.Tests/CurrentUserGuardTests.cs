@@ -54,14 +54,6 @@ public class CurrentUserGuardTests
     }
 
     [Fact]
-    public async Task RequireProviderOrAdministratorAsync_AllowsAdministratorForAnyProvider()
-    {
-        await CurrentUserGuard.RequireProviderOrAdministratorAsync(
-            new TestCurrentUser { Roles = ["admin"] },
-            Guid.NewGuid());
-    }
-
-    [Fact]
     public async Task RequireVerifiedProviderAsync_ForbidsUnverifiedProvider()
     {
         var pending = Provider.Register(Guid.NewGuid(), Guid.NewGuid(), "Grace", "Hopper", "Computing");
@@ -84,75 +76,9 @@ public class CurrentUserGuardTests
     }
 
     [Fact]
-    public async Task RequireClinicAdminAsync_ForbidsAdminOfAnotherClinic()
-    {
-        var currentUser = new TestCurrentUser { AdministeredClinicIds = [Guid.NewGuid()] };
-
-        await Assert.ThrowsAsync<ForbiddenException>(
-            () => CurrentUserGuard.RequireClinicAdminAsync(currentUser, Guid.NewGuid()));
-    }
-
-    [Fact]
-    public async Task RequireClinicAdminAsync_AllowsAdminOfThatClinic()
-    {
-        var clinicId = Guid.NewGuid();
-
-        await CurrentUserGuard.RequireClinicAdminAsync(
-            new TestCurrentUser { AdministeredClinicIds = [clinicId] },
-            clinicId);
-    }
-
-    [Fact]
-    public async Task RequireClinicAdminOrAdministratorAsync_AllowsAdministratorWithoutClinicAssignment()
-    {
-        await CurrentUserGuard.RequireClinicAdminOrAdministratorAsync(
-            new TestCurrentUser { Roles = ["admin"] },
-            Guid.NewGuid());
-    }
-
-    [Fact]
-    public async Task RequireClinicAdminOrAdministratorAsync_ForbidsClinicAdminOfAnotherClinic()
-    {
-        var currentUser = new TestCurrentUser
-        {
-            Roles = ["clinicadmin"],
-            AdministeredClinicIds = [Guid.NewGuid()]
-        };
-
-        await Assert.ThrowsAsync<ForbiddenException>(
-            () => CurrentUserGuard.RequireClinicAdminOrAdministratorAsync(currentUser, Guid.NewGuid()));
-    }
-
-    [Fact]
     public async Task RequirePatientAsync_ForbidsUserWithoutPatientProfile()
     {
         await Assert.ThrowsAsync<ForbiddenException>(
             () => CurrentUserGuard.RequirePatientAsync(new TestCurrentUser()));
-    }
-
-    [Fact]
-    public async Task RequirePatientSelfAsync_ForbidsAnotherPatient()
-    {
-        var self = Patient.Create(Guid.NewGuid(), "Ada", "Lovelace", new DateOnly(1985, 12, 10), "ada@example.com", "555-0100");
-
-        await Assert.ThrowsAsync<ForbiddenException>(
-            () => CurrentUserGuard.RequirePatientSelfAsync(new TestCurrentUser { Patient = self }, Guid.NewGuid()));
-    }
-
-    [Fact]
-    public async Task RequirePatientSelfOrAdministratorAsync_AllowsAdministratorForAnyPatient()
-    {
-        await CurrentUserGuard.RequirePatientSelfOrAdministratorAsync(
-            new TestCurrentUser { Roles = ["admin"] },
-            Guid.NewGuid());
-    }
-
-    [Fact]
-    public async Task RequirePatientSelfOrAdministratorAsync_RejectsAnonymousUserAsUnauthorized()
-    {
-        var anonymous = new TestCurrentUser { IsAuthenticated = false, Subject = null };
-
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => CurrentUserGuard.RequirePatientSelfOrAdministratorAsync(anonymous, Guid.NewGuid()));
     }
 }
