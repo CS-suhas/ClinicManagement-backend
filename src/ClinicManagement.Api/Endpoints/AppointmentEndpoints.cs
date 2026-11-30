@@ -123,7 +123,7 @@ public static class AppointmentEndpoints
             .ProducesAuthFailures()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        appointments.MapPost("/{id}/confirm", async (Guid id, [FromServices] IAppointmentService service) =>
+        appointments.MapPost("/{id}/confirm", async (Guid id, [FromServices] IAppointmentWorkflowService service) =>
         {
             await service.ConfirmAppointmentAsync(id);
             return Results.NoContent();
@@ -137,7 +137,7 @@ public static class AppointmentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        appointments.MapPost("/{id}/decline", async (Guid id, [FromServices] IAppointmentService service) =>
+        appointments.MapPost("/{id}/decline", async (Guid id, [FromServices] IAppointmentWorkflowService service) =>
         {
             await service.DeclineAppointmentAsync(id);
             return Results.NoContent();
@@ -151,7 +151,7 @@ public static class AppointmentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        appointments.MapPost("/{id}/cancel", async (Guid id, [FromServices] IAppointmentService service) =>
+        appointments.MapPost("/{id}/cancel", async (Guid id, [FromServices] IAppointmentWorkflowService service) =>
         {
             await service.CancelAppointmentAsync(id);
             return Results.NoContent();
@@ -166,7 +166,7 @@ public static class AppointmentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        appointments.MapPost("/{id}/complete", async (Guid id, [FromServices] IAppointmentService service) =>
+        appointments.MapPost("/{id}/complete", async (Guid id, [FromServices] IAppointmentWorkflowService service) =>
         {
             await service.CompleteAppointmentAsync(id);
             return Results.NoContent();

@@ -15,8 +15,4 @@ public interface IAppointmentService
     Task<Guid> UpdateAppointmentAsync(AppointmentRequest request);
     Task<Guid> DeleteAppointmentAsync(Guid appointmentId);
     Task<PagedResponse<AppointmentListResponse>> SearchAppointmentsAsync(AppointmentSearchQuery query);
-    Task ConfirmAppointmentAsync(Guid appointmentId);
-    Task DeclineAppointmentAsync(Guid appointmentId);
-    Task CancelAppointmentAsync(Guid appointmentId);
-    Task CompleteAppointmentAsync(Guid appointmentId);
 }
