@@ -5,8 +5,6 @@ namespace ClinicManagement.Application.Interfaces;
 public interface IAppointmentService
 {
     Task<AppointmentResponse> GetAppointmentByIdAsync(Guid appointmentId);
-    Task<ProviderBusySlotsResponse> GetProviderBusySlotsAsync(Guid providerId, string? date);
-    Task<ProviderSummaryResponse> GetProviderSummaryAsync(Guid providerId);
     Task<List<AppointmentResponse>> GetAllAppointmentsAsync();
     Task<PatientResponse> GetPatientByAppointmentIdAsync(Guid appointmentId);
     Task<ProviderResponse> GetProviderByAppointmentIdAsync(Guid appointmentId);

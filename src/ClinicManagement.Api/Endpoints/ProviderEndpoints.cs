@@ -54,7 +54,7 @@ public static class ProviderEndpoints
             .Produces<ClinicResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        providers.MapGet("/{id}/summary", async (Guid id, [FromServices] IAppointmentService service) =>
+        providers.MapGet("/{id}/summary", async (Guid id, [FromServices] IProviderAvailabilityService service) =>
             Results.Ok(await service.GetProviderSummaryAsync(id)))
             .WithName("GetProviderSummary")
             .WithSummary("Get a bookable provider's summary and next free slot")
@@ -62,7 +62,7 @@ public static class ProviderEndpoints
             .Produces<ProviderSummaryResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        providers.MapGet("/{id}/busy-slots", async (Guid id, string? date, [FromServices] IAppointmentService service) =>
+        providers.MapGet("/{id}/busy-slots", async (Guid id, string? date, [FromServices] IProviderAvailabilityService service) =>
             Results.Ok(await service.GetProviderBusySlotsAsync(id, date)))
             .WithName("GetProviderBusySlots")
             .WithSummary("Get a provider's booked start times for a day")
